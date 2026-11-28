@@ -34,6 +34,13 @@ namespace WiiGuitarLAGG
         static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern int GetKeyNameText(int lParam, StringBuilder texto, int max);
+        [DllImport("user32.dll")]
+        static extern uint MapVirtualKey(uint codigo, uint tipo);
+
+        // Clone Hero trae el whammy en ";". En teclados como el latino esa tecla está en otro lugar
+        // (en la posición 0x27 queda la Ñ), así que con la tecla original se envían ambas posiciones.
+        const int PosicionPuntoYComa = 0x27;
+        readonly int puntoYComaLocal = (int)MapVirtualKey(0xBA, 0);
 
         readonly object candado = new object();
         readonly int[] teclas;
@@ -60,6 +67,7 @@ namespace WiiGuitarLAGG
                 case 0x14D: return "→";
                 case 0x1C: return "Enter";
                 case 0x39: return "Espacio";
+                case PosicionPuntoYComa: return ";";
             }
             StringBuilder sb = new StringBuilder(32);
             int lParam = ((codigo & 0xFF) << 16) | ((codigo & 0x100) != 0 ? 1 << 24 : 0);
@@ -106,11 +114,19 @@ namespace WiiGuitarLAGG
         {
             if ((abajo[i] != 0) == presionada) return;
             int codigo = presionada ? teclas[i] : abajo[i];
+            if (!Mandar(codigo, presionada)) return;
+            abajo[i] = presionada ? codigo : 0;
+            if (codigo == PosicionPuntoYComa && puntoYComaLocal != 0 && puntoYComaLocal != PosicionPuntoYComa)
+                Mandar(puntoYComaLocal, presionada);
+        }
+
+        static bool Mandar(int codigo, bool presionada)
+        {
             INPUT[] entrada = new INPUT[1];
             entrada[0].Type = 1;
             entrada[0].Key.Scan = (ushort)(codigo & 0xFF);
             entrada[0].Key.Flags = (uint)(0x0008 | ((codigo & 0x100) != 0 ? 0x0001 : 0) | (presionada ? 0 : 0x0002));
-            if (SendInput(1, entrada, Marshal.SizeOf(typeof(INPUT))) == 1) abajo[i] = presionada ? codigo : 0;
+            return SendInput(1, entrada, Marshal.SizeOf(typeof(INPUT))) == 1;
         }
     }
 }

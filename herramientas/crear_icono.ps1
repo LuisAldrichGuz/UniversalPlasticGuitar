@@ -16,50 +16,48 @@ function New-Redondo([float]$x, [float]$y, [float]$w, [float]$h, [float]$radio) 
 function New-Dibujo([int]$lado) {
     $bmp = New-Object System.Drawing.Bitmap $lado, $lado
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'
+    $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'; $g.InterpolationMode = 'HighQualityBicubic'
     $g.ScaleTransform($lado / 256.0, $lado / 256.0)
 
-    # fondo
-    $fondo = New-Redondo 4 4 248 248 56
-    $rect = New-Object System.Drawing.RectangleF 0, 0, 256, 256
-    $grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, (Color-Rgb 44 34 62), (Color-Rgb 10 10 16), 60.0
-    $g.FillPath($grad, $fondo)
+    # fondo transparente: solo el logo LAG, con un contorno oscuro para que tambien se vea sobre blanco
+    $logo = [System.Drawing.Image]::FromFile("$raiz\assets\logo-lag.png")
+    $negro = New-Object System.Drawing.Imaging.ColorMatrix
+    $negro.Matrix00 = 0; $negro.Matrix11 = 0; $negro.Matrix22 = 0
+    $atributos = New-Object System.Drawing.Imaging.ImageAttributes
+    $atributos.SetColorMatrix($negro)
 
-    # guitarra en diagonal: se dibuja vertical y se gira
-    $g.TranslateTransform(128, 128); $g.RotateTransform(45); $g.TranslateTransform(-128, -128)
-
-    # clavijero y mastil
-    $g.FillPath((New-Object System.Drawing.SolidBrush (Color-Rgb 236 224 196)), (New-Redondo 103 4 50 42 14))
-    $g.FillRectangle((New-Object System.Drawing.SolidBrush (Color-Rgb 112 66 38)), 110, 38, 36, 110)
-
-    # cuerpo
-    $cuerpo = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $puntos = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF 112, 128), (New-Object System.Drawing.PointF 76, 120),
-        (New-Object System.Drawing.PointF 62, 148), (New-Object System.Drawing.PointF 78, 168),
-        (New-Object System.Drawing.PointF 54, 202), (New-Object System.Drawing.PointF 74, 240),
-        (New-Object System.Drawing.PointF 128, 252), (New-Object System.Drawing.PointF 182, 240),
-        (New-Object System.Drawing.PointF 202, 202), (New-Object System.Drawing.PointF 178, 168),
-        (New-Object System.Drawing.PointF 188, 140), (New-Object System.Drawing.PointF 160, 132),
-        (New-Object System.Drawing.PointF 144, 140))
-    $cuerpo.AddClosedCurve($puntos, 0.5)
-    $g.FillPath((New-Object System.Drawing.SolidBrush (Color-Rgb 232 48 66)), $cuerpo)
-    $g.DrawPath((New-Object System.Drawing.Pen (Color-Rgb 244 234 210), 7), $cuerpo)
-
-    # trastes de colores
-    $colores = @((Color-Rgb 46 204 85), (Color-Rgb 240 52 52), (Color-Rgb 255 212 36), (Color-Rgb 40 132 255), (Color-Rgb 255 138 20))
-    for ($i = 0; $i -lt 5; $i++) {
-        $g.FillPath((New-Object System.Drawing.SolidBrush $colores[$i]), (New-Redondo 108 (48 + $i * 20) 40 15 6))
+    $conTrastes = $lado -ge 40
+    $x = if ($conTrastes) { 28 } else { 6 }
+    $y = if ($conTrastes) { 6 } else { 6 }
+    $t = if ($conTrastes) { 202 } else { 244 }
+    $borde = if ($conTrastes) { 5 } else { 8 }
+    foreach ($d in (0..23 | ForEach-Object { $a = $_ * [Math]::PI / 12; , @([Math]::Cos($a), [Math]::Sin($a)) })) {
+        $g.TranslateTransform([float]($d[0] * $borde), [float]($d[1] * $borde))
+        $g.DrawImage($logo, (New-Object System.Drawing.Rectangle $x, $y, $t, $t), 0, 0, $logo.Width, $logo.Height, [System.Drawing.GraphicsUnit]::Pixel, $atributos)
+        $g.TranslateTransform([float](-$d[0] * $borde), [float](-$d[1] * $borde))
     }
+    # las letras son huecos del logo: se rellenan de negro para que se lean sobre cualquier fondo
+    $g.FillRectangle((New-Object System.Drawing.SolidBrush (Color-Rgb 11 9 10)), [float]($x + $t * 0.06), [float]($y + $t * 0.44), [float]($t * 0.86), [float]($t * 0.39))
+    $g.DrawImage($logo, (New-Object System.Drawing.Rectangle $x, $y, $t, $t))
 
-    # barra de rasgueo y puente
-    $g.FillPath((New-Object System.Drawing.SolidBrush (Color-Rgb 20 20 26)), (New-Redondo 96 176 64 26 11))
-    $g.FillPath((New-Object System.Drawing.SolidBrush (Color-Rgb 232 234 242)), (New-Redondo 104 183 48 12 5))
-    $g.FillPath((New-Object System.Drawing.SolidBrush (Color-Rgb 232 234 242)), (New-Redondo 108 218 40 11 4))
+    if ($conTrastes) {
+        # los cinco trastes
+        $colores = @((Color-Rgb 46 204 85), (Color-Rgb 240 45 52), (Color-Rgb 255 212 36), (Color-Rgb 40 132 255), (Color-Rgb 255 138 20))
+        for ($i = 0; $i -lt 5; $i++) {
+            $px = 24 + $i * 41
+            $puntos = [System.Drawing.PointF[]]@(
+                (New-Object System.Drawing.PointF $px, 216), (New-Object System.Drawing.PointF ($px + 32), 216),
+                (New-Object System.Drawing.PointF ($px + 42), 248), (New-Object System.Drawing.PointF ($px + 10), 248))
+            $pluma = New-Object System.Drawing.Pen (Color-Rgb 11 9 10), 9
+            $pluma.LineJoin = 'Round'
+            $g.DrawPolygon($pluma, $puntos)
+            $g.FillPolygon((New-Object System.Drawing.SolidBrush $colores[$i]), $puntos)
+        }
+    }
+    $logo.Dispose()
     $g.Dispose()
     return , $bmp
 }
-
 $tamanos = 16, 20, 24, 32, 40, 48, 64, 128, 256
 $imagenes = foreach ($t in $tamanos) {
     $b = New-Dibujo $t

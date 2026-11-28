@@ -11,7 +11,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("WiiGuitar LAGG")]
 [assembly: AssemblyDescription("Guitarra y bateria de Wii en la PC")]
 [assembly: AssemblyCopyright("MIT - LAGG")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace WiiGuitarLAGG
 {
@@ -31,6 +31,9 @@ namespace WiiGuitarLAGG
 
             // WiiGuitarLAGG.exe --apagar  : apaga el control y sale, sin abrir la ventana
             if (args.Length == 1 && args[0] == "--apagar") { Bluetooth.Apagar(0); return; }
+
+            // WiiGuitarLAGG.exe --gifs carpeta  : cuadros de las animaciones de la documentación
+            if (args.Length == 2 && args[0] == "--gifs") { Animaciones.Generar(args[1]); return; }
 
             bool nuevo;
             using (Mutex m = new Mutex(true, "WiiGuitarLAGG_unica", out nuevo))
@@ -53,18 +56,32 @@ namespace WiiGuitarLAGG
                 Estado bateria = Ejemplo(Instrumento.Bateria, 64);
                 bateria.Rojo = bateria.Amarillo = bateria.Pedal = true;
 
-                string[] registro = { "J1: guitarra detectada.", "J2: batería detectada." };
+                string[] registro =
+                {
+                    "19:30:02   Listo. Jugador 1: teclado. Jugadores 2 a 4: mando virtual.",
+                    "19:30:09   Buscando... presiona el botón ROJO (o 1 + 2) y repítelo si las luces se apagan.",
+                    "19:30:12   Encontrado: Nintendo RVL-CNT-01. Enlazando...",
+                    "19:30:13   Clave automática: botón rojo = 0 (0 es correcto).",
+                    "19:30:16   Enlazado. Esperando que responda...",
+                    "19:30:16   J1: control conectado.",
+                    "19:30:16   ¡Control enlazado!",
+                    "19:30:18   J1: guitarra detectada.",
+                    "19:31:04   J2: control conectado.",
+                    "19:31:06   J2: batería detectada."
+                };
                 Estado[] banda = { tocando, bateria, Ejemplo(Instrumento.Guitarra, 45), null };
-                Guardar(v.Capturar(banda, 0, registro, false, 1.5f), carpeta, "tocando.png");
-                Guardar(v.Capturar(banda, 1, registro, false, 1.5f), carpeta, "bateria.png");
+                Guardar(v.Capturar(Ventana.Tocar, banda, 0, registro, 1.5f), carpeta, "tocando.png");
+                Guardar(v.Capturar(Ventana.Tocar, banda, 1, registro, 1.5f), carpeta, "bateria.png");
 
                 Estado estrella = Ejemplo(Instrumento.Guitarra, 82);
                 estrella.Rojo = estrella.Azul = estrella.Naranja = estrella.Arriba = estrella.Inclinada = true;
                 estrella.Inclinacion = 26;
-                Guardar(v.Capturar(new Estado[] { estrella, null, null, null }, 0, new string[] { "J1: guitarra detectada." }, false, 1.5f), carpeta, "star-power.png");
-
-                Guardar(v.Capturar(new Estado[4], 0, new string[] { "Los controles ya enlazados se conectan solos. Para agregar uno, pulsa Enlazar control." }, false, 1.5f), carpeta, "inicio.png");
-                Guardar(v.Capturar(banda, 0, registro, true, 1.5f), carpeta, "teclas.png");
+                Estado[] solo = { estrella, null, null, null };
+                Guardar(v.Capturar(Ventana.Tocar, solo, 0, registro, 1.5f), carpeta, "star-power.png");
+                Guardar(v.Capturar(Ventana.Ajustes, solo, 0, registro, 1.5f), carpeta, "ajustes.png");
+                Guardar(v.Capturar(Ventana.Tocar, new Estado[4], 0, registro, 1.5f), carpeta, "inicio.png");
+                Guardar(v.Capturar(Ventana.Conexion, banda, 0, registro, 1.5f), carpeta, "conexion.png");
+                Guardar(v.Capturar(Ventana.Teclas, banda, 0, registro, 1.5f), carpeta, "teclas.png");
             }
         }
 

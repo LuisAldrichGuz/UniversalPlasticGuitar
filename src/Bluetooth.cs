@@ -263,7 +263,7 @@ namespace WiiGuitarLAGG
                     Thread.Sleep(300);
                 }
                 if (!cancelar()) log(conectados() > antes ? "¡Control enlazado!"
-                    : "No apareció. Revisa las pilas, usa Restablecer y vuelve a intentar.");
+                    : "No apareció. Revisa las pilas, pulsa Borrar y vuelve a intentar.");
             }
             finally { CloseHandle(radio); }
         }

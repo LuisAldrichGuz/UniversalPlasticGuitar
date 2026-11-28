@@ -25,6 +25,8 @@ namespace WiiGuitarLAGG
         int whammyMin = 255, whammyMax = 0;
         int centroX = 32, centroY = 32;
         double suave;
+        bool arriba;                                   // la guitarra está levantada
+        readonly Stopwatch pulso = new Stopwatch();    // toque de Star Power al levantarla
         readonly Stopwatch sinUso = new Stopwatch();
         int botonesAntes, whammyAntes, stickXAntes = 32, stickYAntes = 32;
 
@@ -44,7 +46,7 @@ namespace WiiGuitarLAGG
         void Correr()
         {
             try { Atender(); }
-            catch (Exception ex) { if (Jugador > 0) Log("Se perdió la conexión: " + ex.GetBaseException().Message); }
+            catch (Exception ex) { if (Jugador > 0) Log("se perdió la conexión: " + ex.GetBaseException().Message.Trim()); }
             finally
             {
                 bool estaba = E.Conectado;
@@ -71,6 +73,7 @@ namespace WiiGuitarLAGG
                     {
                         if (xbox != null) { xbox.Dispose(); xbox = null; }
                         usaTeclado = true;
+                        xboxFallo = false; // si luego cambia a mando, se vuelve a intentar
                         gestor.Teclas.Aplicar(E);
                         return;
                     }
@@ -88,9 +91,10 @@ namespace WiiGuitarLAGG
                             xbox = null;
                             xboxFallo = true;
                             Log("no pude crear el mando virtual (¿instalaste ViGEmBus?): " + ex.GetBaseException().Message);
+                            Log("Descárgalo de " + Descargas.ViGEm);
                         }
                     }
-                    if (xbox != null) xbox.Enviar(E);
+                    if (xbox != null) xbox.Enviar(E, gestor.MandoEstandar);
                 }
                 catch (Exception ex) { Log("error al enviar: " + ex.Message); }
             }
@@ -316,7 +320,12 @@ namespace WiiGuitarLAGG
 
             suave = suave * 0.88 + Math.Abs(b[4] - 128) * 0.12; // b[3..5] acelerómetro
             E.Inclinacion = (int)Math.Round(suave);
-            E.Inclinada = gestor.InclinarActivo && E.Inclinacion >= gestor.Umbral;
+
+            // un solo toque cada vez que se levanta; con margen para que no rebote en el límite
+            bool ahora = gestor.InclinarActivo && E.Inclinacion >= gestor.Umbral - (arriba ? 3 : 0);
+            if (ahora && !arriba) pulso.Restart();
+            arriba = ahora;
+            E.Inclinada = pulso.IsRunning && pulso.ElapsedMilliseconds < 350;
         }
 
         // Batería de Guitar Hero World Tour (formato documentado en WiiBrew)

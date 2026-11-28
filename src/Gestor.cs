@@ -14,7 +14,8 @@ namespace WiiGuitarLAGG
         public readonly Action<string> Log;
         public volatile bool InclinarActivo;
         public volatile bool SoloXbox;          // falso: el jugador 1 usa teclado y los demás mando virtual
-        public volatile int Umbral = 18;
+        public volatile bool MandoEstandar;     // acomodo del mando virtual
+        public volatile int Umbral = 17;
         public volatile int MinutosSinUso = 5;  // 0 = no apagar solo
         public volatile bool Pausado;           // mientras se enlaza no se abren controles nuevos
 

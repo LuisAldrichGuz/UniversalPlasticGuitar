@@ -27,7 +27,7 @@ $netstandard = (Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\netst
 New-Item -ItemType Directory -Force bin | Out-Null
 $fuentes = (Get-ChildItem src\*.cs).FullName
 & $csc /nologo /utf8output /codepage:65001 /optimize+ /target:winexe /platform:x64 `
-    /out:bin\WiiGuitarLAGG.exe /win32icon:assets\icono.ico `
+    /out:bin\WiiGuitarLAGG.exe /win32icon:assets\icono.ico /resource:assets\logo-lag.png,logo `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
     "/r:$netstandard" "/r:$dll" $fuentes
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
