@@ -1,0 +1,8 @@
+bin/
+lib/
+dist/
+*.exe
+*.dll
+*.zip
+registro.txt
+config.ini
