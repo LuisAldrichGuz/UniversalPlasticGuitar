@@ -95,6 +95,70 @@ namespace WiiGuitarLAGG
             Escribir(g, nombre, 10, true, Color.White, new RectangleF(x - 35, y + 18, 70, 16), StringAlignment.Center);
         }
 
+        // un parche o platillo de la batería, visto un poco desde arriba
+        static void Parche(Graphics g, float x, float y, float rx, float ry, Color c, bool golpe, bool platillo, string etiqueta)
+        {
+            if (golpe)
+                for (int k = 4; k >= 1; k--)
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(36, c)))
+                        g.FillEllipse(b, x - rx - k * 7, y - ry - k * 5, (rx + k * 7) * 2, (ry + k * 5) * 2);
+            float hundido = golpe ? 4 : 0;
+            if (platillo)
+            {
+                using (Pen p = new Pen(Color.FromArgb(120, 122, 134), 5)) g.DrawLine(p, x, y, x, 392);
+            }
+            else
+            {
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 34, 42)))
+                {
+                    g.FillEllipse(b, x - rx, y - ry + 22, rx * 2, ry * 2);
+                    g.FillRectangle(b, x - rx, y, rx * 2, 22);
+                }
+            }
+            y += hundido;
+            using (SolidBrush b = new SolidBrush(golpe ? c : Color.FromArgb(255, c.R * 2 / 5, c.G * 2 / 5, c.B * 2 / 5)))
+                g.FillEllipse(b, x - rx, y - ry, rx * 2, ry * 2);
+            using (Pen p = new Pen(golpe ? Color.White : c, platillo ? 3 : 7)) g.DrawEllipse(p, x - rx, y - ry, rx * 2, ry * 2);
+            if (platillo)
+            {
+                using (Pen p = new Pen(Color.FromArgb(90, Color.White), 1.5f))
+                {
+                    g.DrawEllipse(p, x - rx * 0.66f, y - ry * 0.66f, rx * 1.32f, ry * 1.32f);
+                    g.DrawEllipse(p, x - rx * 0.36f, y - ry * 0.36f, rx * 0.72f, ry * 0.72f);
+                }
+                Circulo(g, x, y, 7, Color.FromArgb(214, 216, 226));
+            }
+            Escribir(g, etiqueta, 16, true, golpe ? Color.FromArgb(20, 20, 24) : Color.White,
+                     new RectangleF(x - rx, y + (platillo ? 8 : -12), rx * 2, 24), StringAlignment.Center);
+        }
+
+        // etiquetas: verde, rojo, amarillo, azul, naranja, pedal
+        public static void Bateria(Graphics g, Estado e, string[] etiquetas)
+        {
+            // bombo con el pedal
+            bool pedal = e.Brilla(5, e.Pedal);
+            if (pedal) Circulo(g, 520, 342, 88, Color.FromArgb(50, 190, 120, 255));
+            Circulo(g, 520, 342, 76, Color.FromArgb(34, 34, 42));
+            Circulo(g, 520, 342, 63, pedal ? Color.FromArgb(180, 110, 255) : Color.FromArgb(58, 40, 78));
+            Aro(g, 520, 342, 76, pedal ? Color.White : Color.FromArgb(180, 182, 192), 4);
+            Escribir(g, "LAGG", 28, true, Color.White, new RectangleF(450, 314, 140, 36), StringAlignment.Center);
+            Escribir(g, "PEDAL  " + etiquetas[5], 12, true, Color.White, new RectangleF(450, 354, 140, 20), StringAlignment.Center);
+
+            // platillos arriba, tambores abajo
+            Parche(g, 285, 168, 105, 37, Trastes[2], e.Brilla(2, e.Amarillo), true, etiquetas[2]);
+            Parche(g, 755, 168, 105, 37, Trastes[4], e.Brilla(4, e.Naranja), true, etiquetas[4]);
+            Parche(g, 210, 300, 98, 44, Trastes[1], e.Brilla(1, e.Rojo), false, etiquetas[1]);
+            Parche(g, 520, 186, 92, 40, Trastes[3], e.Brilla(3, e.Azul), false, etiquetas[3]);
+            Parche(g, 832, 300, 98, 44, Trastes[0], e.Brilla(0, e.Verde), false, etiquetas[0]);
+
+            // + y − y joystick
+            BotonChico(g, 60, 150, "−", "STAR", e.Menos, Cian);
+            BotonChico(g, 60, 222, "+", "START", e.Mas, Color.White);
+            Circulo(g, 968, 140, 28, Color.FromArgb(18, 18, 22));
+            Aro(g, 968, 140, 28, Color.FromArgb(180, 182, 192), 3);
+            Circulo(g, 968 + (e.StickX - 32) * 15 / 32f, 140 - (e.StickY - 32) * 15 / 32f, 12, Color.FromArgb(210, 212, 222));
+        }
+
         // etiquetas: texto bajo cada traste (la tecla o el botón que manda)
         public static void Guitarra(Graphics g, Estado e, string[] etiquetas)
         {

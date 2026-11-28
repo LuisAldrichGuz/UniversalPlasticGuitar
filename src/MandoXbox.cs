@@ -5,7 +5,7 @@ using Nefarius.ViGEm.Client.Targets.Xbox360;
 
 namespace WiiGuitarLAGG
 {
-    // Salida opcional como mando Xbox 360 virtual. Requiere el controlador ViGEmBus.
+    // Mando Xbox 360 virtual, uno por jugador. Requiere el controlador ViGEmBus.
     // El modo teclado no usa nada de esta clase.
     class MandoXbox : IDisposable
     {
@@ -27,29 +27,24 @@ namespace WiiGuitarLAGG
             conectado = si;
         }
 
-        static short Eje(int v)
-        {
-            int r = (v - 32) * 32767 / 28;
-            if (Math.Abs(v - 32) <= 4) r = 0;
-            return (short)Math.Max(-32768, Math.Min(32767, r));
-        }
-
-        // Acomodo estándar de las guitarras de Xbox 360
+        // Acomodo que Clone Hero (v1.1) asigna por defecto a un mando de Xbox,
+        // así no hay que configurar nada para la guitarra
         public void Enviar(Estado e)
         {
             if (!conectado) return;
-            pad.SetButtonState(Xbox360Button.A, e.Verde);
-            pad.SetButtonState(Xbox360Button.B, e.Rojo);
-            pad.SetButtonState(Xbox360Button.Y, e.Amarillo);
-            pad.SetButtonState(Xbox360Button.X, e.Azul);
-            pad.SetButtonState(Xbox360Button.LeftShoulder, e.Naranja);
-            pad.SetButtonState(Xbox360Button.Up, e.Arriba);
-            pad.SetButtonState(Xbox360Button.Down, e.Abajo);
+            pad.SetSliderValue(Xbox360Slider.LeftTrigger, (byte)(e.Verde ? 255 : 0));
+            pad.SetButtonState(Xbox360Button.LeftShoulder, e.Rojo);
+            pad.SetButtonState(Xbox360Button.RightShoulder, e.Amarillo);
+            pad.SetSliderValue(Xbox360Slider.RightTrigger, (byte)(e.Azul ? 255 : 0));
+            pad.SetButtonState(Xbox360Button.A, e.Naranja);
+            pad.SetButtonState(Xbox360Button.X, e.Pedal);
+            pad.SetButtonState(Xbox360Button.Up, e.Arriba || e.StickY > 50);
+            pad.SetButtonState(Xbox360Button.Down, e.Abajo || e.StickY < 14);
+            pad.SetButtonState(Xbox360Button.Left, e.StickX < 14);
+            pad.SetButtonState(Xbox360Button.Right, e.StickX > 50);
             pad.SetButtonState(Xbox360Button.Start, e.Mas);
             pad.SetButtonState(Xbox360Button.Back, e.Menos || e.Inclinada);
-            pad.SetAxisValue(Xbox360Axis.LeftThumbX, Eje(e.StickX));
-            pad.SetAxisValue(Xbox360Axis.LeftThumbY, Eje(e.StickY));
-            pad.SetAxisValue(Xbox360Axis.RightThumbX, (short)(-32768 + e.Whammy * 65535 / 100));
+            pad.SetAxisValue(Xbox360Axis.LeftThumbX, (short)(e.Whammy * 32767 / 100));
             pad.SubmitReport();
         }
 

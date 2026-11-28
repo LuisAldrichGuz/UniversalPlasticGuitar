@@ -24,6 +24,24 @@ namespace WiiGuitarLAGG
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
 
+        [DllImport("hid.dll", CharSet = CharSet.Unicode)]
+        static extern bool HidD_GetSerialNumberString(SafeFileHandle h, System.Text.StringBuilder texto, int bytes);
+
+        // En Bluetooth, el número de serie es la dirección del control. Devuelve 0 si no se puede leer.
+        // Llamar solo cuando el control ya responde: con uno a medio conectar la consulta puede quedarse colgada.
+        public static ulong Direccion(string path)
+        {
+            // conexión aparte, solo de consulta y sin modo asíncrono
+            using (SafeFileHandle h = CreateFile(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
+            {
+                System.Text.StringBuilder sb = new System.Text.StringBuilder(128);
+                if (h.IsInvalid || !HidD_GetSerialNumberString(h, sb, 254)) return 0;
+                ulong v;
+                string s = sb.ToString().Replace(":", "").Trim();
+                return s.Length == 12 && ulong.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out v) ? v : 0;
+            }
+        }
+
         // lectura y escritura, compartido, en modo asíncrono
         public static SafeFileHandle Abrir(string path)
         {

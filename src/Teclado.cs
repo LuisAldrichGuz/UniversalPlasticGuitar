@@ -12,11 +12,11 @@ namespace WiiGuitarLAGG
         public static readonly string[] Acciones =
         {
             "Verde", "Rojo", "Amarillo", "Azul", "Naranja", "Rasgueo arriba", "Rasgueo abajo",
-            "Start (+)", "Star Power (−)", "Whammy", "Joystick izquierda", "Joystick derecha"
+            "Start (+)", "Star Power (−)", "Whammy", "Joystick izquierda", "Joystick derecha", "Pedal de batería"
         };
 
-        // A S J K L, flechas arriba/abajo, Enter, H, ;, flechas izquierda/derecha (las de Clone Hero)
-        public static readonly int[] PorDefecto = { 0x1E, 0x1F, 0x24, 0x25, 0x26, 0x148, 0x150, 0x1C, 0x23, 0x27, 0x14B, 0x14D };
+        // A S J K L, flechas arriba/abajo, Enter, H, ;, flechas izquierda/derecha, Espacio (las de Clone Hero)
+        public static readonly int[] PorDefecto = { 0x1E, 0x1F, 0x24, 0x25, 0x26, 0x148, 0x150, 0x1C, 0x23, 0x27, 0x14B, 0x14D, 0x39 };
 
         static readonly string[] Juegos = { "Clone Hero", "YARG" };
 
@@ -37,7 +37,7 @@ namespace WiiGuitarLAGG
 
         readonly object candado = new object();
         readonly int[] teclas;
-        readonly int[] abajo = new int[12]; // código que está presionado (0 = ninguno)
+        readonly int[] abajo = new int[13]; // código que está presionado (0 = ninguno)
         uint ultimoPid;
         bool esJuego;
 
@@ -91,7 +91,7 @@ namespace WiiGuitarLAGG
                 bool[] quiero =
                 {
                     e.Verde, e.Rojo, e.Amarillo, e.Azul, e.Naranja, e.Arriba, e.Abajo, e.Mas,
-                    e.Menos || e.Inclinada, e.Whammy > 30, e.StickX < 14, e.StickX > 50
+                    e.Menos || e.Inclinada, e.Whammy > 30, e.StickX < 14, e.StickX > 50, e.Pedal
                 };
                 for (int i = 0; i < quiero.Length; i++) Poner(i, activo && quiero[i]);
             }

@@ -20,8 +20,11 @@ namespace WiiGuitarLAGG
         readonly Queue<string> pendientes = new Queue<string>();
         readonly List<string> mensajes = new List<string>();
         readonly Config config;
-        readonly Puente puente;
+        readonly Gestor gestor;
         readonly bool demo;
+        Estado[] ejemplos;   // solo para las capturas
+        int elegido;         // jugador que se está viendo (0..3)
+        static readonly Estado Vacio = new Estado();
         readonly System.Windows.Forms.Timer reloj = new System.Windows.Forms.Timer();
         NotifyIcon bandeja;
         float escala = 1f;
@@ -37,10 +40,11 @@ namespace WiiGuitarLAGG
         {
             demo = modoDemo;
             config = demo ? new Config() : Config.Cargar();
-            puente = new Puente(new Teclado(config.Teclas), Log);
-            puente.Jugador = config.Jugador;
-            puente.InclinarActivo = config.Inclinar;
-            puente.Umbral = config.Umbral;
+            gestor = new Gestor(new Teclado(config.Teclas), Log);
+            gestor.SoloXbox = config.Xbox;
+            gestor.InclinarActivo = config.Inclinar;
+            gestor.Umbral = config.Umbral;
+            gestor.MinutosSinUso = config.Apagado;
 
             Text = "WiiGuitar LAGG";
             BackColor = Dibujo.Fondo;
@@ -71,6 +75,7 @@ namespace WiiGuitarLAGG
             bandeja.DoubleClick += delegate { Mostrar(); };
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("Abrir", null, delegate { Mostrar(); });
+            menu.Items.Add("Apagar controles", null, delegate { gestor.ApagarTodos(); });
             menu.Items.Add("Salir", null, delegate { Close(); });
             bandeja.ContextMenuStrip = menu;
 
@@ -81,11 +86,11 @@ namespace WiiGuitarLAGG
             }
             catch (IOException) { }
 
-            if (config.Xbox && !puente.CambiarSalida(true)) config.Xbox = false;
-            puente.Iniciar();
+            gestor.Iniciar();
             reloj.Start();
-            Log(config.Xbox ? "Listo. Salida: mando Xbox virtual." : "Listo. Salida: teclado (solo se envía con Clone Hero o YARG al frente).");
-            Log("Si el control ya está enlazado se conecta solo. Si no, pulsa Enlazar control.");
+            Log(config.Xbox ? "Listo. Todos los jugadores usan mando Xbox virtual."
+                            : "Listo. Jugador 1: teclado. Jugadores 2 a 4: mando virtual.");
+            Log("Los controles ya enlazados se conectan solos. Para agregar uno, pulsa Enlazar control.");
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -95,7 +100,7 @@ namespace WiiGuitarLAGG
             cerrando = true;
             reloj.Stop();
             config.Guardar();
-            puente.Detener();
+            gestor.Detener();
             if (bandeja != null) bandeja.Dispose();
         }
 
@@ -138,16 +143,35 @@ namespace WiiGuitarLAGG
             }
         }
 
+        // estado del jugador i (0..3), o null si el puesto está libre
+        Estado De(int i)
+        {
+            if (ejemplos != null) return ejemplos[i];
+            Dispositivo d = gestor.En(i + 1);
+            return d == null ? null : d.E;
+        }
+
+        Dispositivo Elegido() { return demo ? null : gestor.En(elegido + 1); }
+
         // solo se vuelve a dibujar cuando algo cambió
         void Refrescar()
         {
             Vaciar();
-            Estado e = puente.E;
+            if (De(elegido) == null)
+                for (int i = 0; i < Gestor.Maximo; i++) if (De(i) != null) { elegido = i; break; }
             StringBuilder s = new StringBuilder();
-            s.Append(e.Conectado).Append(e.Guitarra).Append(e.Bateria).Append(e.Verde).Append(e.Rojo).Append(e.Amarillo)
-             .Append(e.Azul).Append(e.Naranja).Append(e.Arriba).Append(e.Abajo).Append(e.Mas).Append(e.Menos)
-             .Append(e.Inclinada).Append(e.StickX).Append(',').Append(e.StickY).Append(',').Append(e.Whammy).Append(',')
-             .Append(e.Inclinacion).Append(enlazando).Append(mensajes.Count > 0 ? mensajes[mensajes.Count - 1] : "");
+            s.Append(elegido).Append(enlazando).Append(mensajes.Count > 0 ? mensajes[mensajes.Count - 1] : "");
+            for (int i = 0; i < Gestor.Maximo; i++)
+            {
+                Estado e = De(i);
+                if (e == null) { s.Append('-'); continue; }
+                s.Append(e.Tipo).Append(e.Bateria);
+                if (i != elegido) continue;
+                s.Append(e.Brilla(0, e.Verde)).Append(e.Brilla(1, e.Rojo)).Append(e.Brilla(2, e.Amarillo))
+                 .Append(e.Brilla(3, e.Azul)).Append(e.Brilla(4, e.Naranja)).Append(e.Brilla(5, e.Pedal))
+                 .Append(e.Arriba).Append(e.Abajo).Append(e.Mas).Append(e.Menos).Append(e.Inclinada)
+                 .Append(e.StickX).Append(',').Append(e.StickY).Append(',').Append(e.Whammy).Append(',').Append(e.Inclinacion);
+            }
             if (s.ToString() == firma) return;
             firma = s.ToString();
             Invalidate();
@@ -157,11 +181,15 @@ namespace WiiGuitarLAGG
         void Enlazar()
         {
             if (enlazando) return;
-            if (puente.E.Conectado) { Log("El control ya está conectado."); return; }
+            if (gestor.Conectados >= Gestor.Maximo) { Log("Ya hay 4 controles: es el máximo de Clone Hero."); return; }
             enlazando = true;
             Thread t = new Thread(delegate()
             {
-                try { Bluetooth.Enlazar(Log, delegate { return puente.E.Conectado; }, delegate { return cerrando; }); }
+                try
+                {
+                    Bluetooth.Enlazar(Log, delegate { return gestor.Conectados; }, delegate { return cerrando; },
+                                      delegate(bool si) { gestor.Pausado = si; });
+                }
                 catch (Exception ex) { Log("Error al enlazar: " + ex.Message); }
                 finally { enlazando = false; }
             });
@@ -169,30 +197,59 @@ namespace WiiGuitarLAGG
             t.Start();
         }
 
-        void PonerSalida(bool xbox)
+        // borra todos los enlaces guardados en Windows, para empezar desde cero
+        void Restablecer()
         {
-            if (!puente.CambiarSalida(xbox)) return;
-            config.Xbox = xbox;
+            if (enlazando) { Log("Espera a que termine la búsqueda."); return; }
+            enlazando = true;
+            Log("Restableciendo enlaces...");
+            Thread t = new Thread(delegate()
+            {
+                try
+                {
+                    int n = Bluetooth.Olvidar(true);
+                    Log(n > 0 ? "Borré " + n + " enlace(s). Ahora pulsa Enlazar control y el botón rojo."
+                              : "No había enlaces guardados. Pulsa Enlazar control y el botón rojo.");
+                }
+                catch (Exception ex) { Log("Error al restablecer: " + ex.Message); }
+                finally { enlazando = false; }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        void PonerSalida(bool soloXbox)
+        {
+            config.Xbox = soloXbox;
+            gestor.SoloXbox = soloXbox;
             config.Guardar();
         }
 
         void PonerJugador(int n)
         {
-            puente.Jugador = n;
-            config.Jugador = n;
-            config.Guardar();
+            Dispositivo d = Elegido();
+            if (d == null) return;
+            gestor.Mover(d, n);
+            elegido = n - 1;
+        }
+
+        void ConElegido(Action<Dispositivo> accion)
+        {
+            Dispositivo d = Elegido();
+            if (d == null) Log("No hay control en ese puesto.");
+            else accion(d);
         }
 
         void PonerUmbral(float x)
         {
             int v = 8 + (int)Math.Round(Math.Max(0, Math.Min(1, (x - Deslizador.X) / Deslizador.Width)) * 20);
             config.Umbral = v;
-            puente.Umbral = v;
+            gestor.Umbral = v;
         }
 
         void CambiarTecla(int i, int codigo)
         {
-            puente.Teclas.Cambiar(i, codigo);
+            gestor.Teclas.Cambiar(i, codigo);
             config.Teclas[i] = codigo;
             config.Guardar();
         }
@@ -256,21 +313,23 @@ namespace WiiGuitarLAGG
         protected override void OnPaint(PaintEventArgs a)
         {
             a.Graphics.ScaleTransform(escala, escala);
-            Pintar(a.Graphics, puente.E);
+            Pintar(a.Graphics);
         }
 
-        // Para las capturas de pantalla: dibuja un estado de ejemplo sin tocar el Bluetooth
-        public Bitmap Capturar(Estado ejemplo, string[] registroEjemplo, bool conPanelTeclas, float factor)
+        // Para las capturas de pantalla: dibuja estados de ejemplo sin tocar el Bluetooth
+        public Bitmap Capturar(Estado[] banda, int ver, string[] registroEjemplo, bool conPanelTeclas, float factor)
         {
+            ejemplos = banda;
+            elegido = ver;
             mensajes.Clear();
             mensajes.AddRange(registroEjemplo);
             panelTeclas = conPanelTeclas;
-            config.Inclinar = ejemplo.Inclinada;
+            config.Inclinar = banda[ver] != null && banda[ver].Inclinada;
             Bitmap bmp = new Bitmap((int)(Ancho * factor), (int)(Alto * factor));
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.ScaleTransform(factor, factor);
-                Pintar(g, ejemplo);
+                Pintar(g);
             }
             return bmp;
         }
@@ -283,6 +342,48 @@ namespace WiiGuitarLAGG
             Dibujo.Caja(g, r, 10, fondo, principal ? fondo : Dibujo.Borde, 1.5f);
             Dibujo.Escribir(g, texto, 15, true, Color.White, r, StringAlignment.Center);
             Agregar(r, accion);
+        }
+
+        // botón redondo de apagado rápido
+        void BotonPower(Graphics g, RectangleF r, bool activo)
+        {
+            bool encima = r.Contains(raton) && !panelTeclas;
+            Color fondo = !activo ? Color.FromArgb(40, 40, 54) : encima ? Color.FromArgb(255, 72, 90) : Dibujo.Rojo;
+            using (SolidBrush b = new SolidBrush(fondo)) g.FillEllipse(b, r);
+            using (Pen p = new Pen(activo ? Color.White : Dibujo.Tenue, 3.5f))
+            {
+                p.StartCap = p.EndCap = LineCap.Round;
+                g.DrawArc(p, r.X + 12, r.Y + 12.5f, r.Width - 24, r.Height - 24, -55, 290);
+                g.DrawLine(p, r.X + r.Width / 2, r.Y + 8.5f, r.X + r.Width / 2, r.Y + 20);
+            }
+            Agregar(r, delegate { gestor.ApagarTodos(); });
+        }
+
+        // pestaña de un jugador en el encabezado
+        void Pestana(Graphics g, int i, RectangleF r)
+        {
+            Estado e = De(i);
+            bool activa = i == elegido, encima = r.Contains(raton) && !panelTeclas;
+            Dibujo.Caja(g, r, 12, activa ? Color.FromArgb(44, 30, 42) : encima ? Color.FromArgb(32, 32, 44) : Dibujo.Tarjeta,
+                        activa ? Dibujo.Rojo : Dibujo.Borde, activa ? 2.5f : 1.5f);
+            string nombre = e == null ? "Libre" : e.Tipo == Instrumento.Guitarra ? "Guitarra"
+                          : e.Tipo == Instrumento.Bateria ? "Batería" : "Sin instr.";
+            Dibujo.Escribir(g, "J" + (i + 1), 17, true, e == null ? Dibujo.Tenue : Color.White,
+                            new RectangleF(r.X + 8, r.Y + 5, 30, 24), StringAlignment.Near);
+            Dibujo.Escribir(g, nombre, 12, e != null, e == null ? Dibujo.Tenue : Dibujo.Texto,
+                            new RectangleF(r.X + 38, r.Y + 6, r.Width - 42, 22), StringAlignment.Near);
+            if (e != null)
+            {
+                Color c = e.Bateria >= 0 && e.Bateria < 25 ? Color.Orange : Dibujo.Bien;
+                Dibujo.Caja(g, new RectangleF(r.X + 10, r.Y + 36, 26, 12), 3, Dibujo.Fondo, c, 1.5f);
+                if (e.Bateria > 0)
+                    using (SolidBrush b = new SolidBrush(c)) g.FillRectangle(b, r.X + 12, r.Y + 38, 22 * e.Bateria / 100f, 8);
+                Dibujo.Escribir(g, e.Bateria >= 0 ? e.Bateria + "%" : "--", 12, false, Dibujo.Texto,
+                                new RectangleF(r.X + 42, r.Y + 32, 60, 20), StringAlignment.Near);
+            }
+            else Dibujo.Escribir(g, "sin control", 11, false, Dibujo.Tenue, new RectangleF(r.X + 8, r.Y + 32, r.Width - 12, 20), StringAlignment.Near);
+            int n = i;
+            Agregar(r, delegate { elegido = n; });
         }
 
         void Agregar(RectangleF r, Action accion)
@@ -315,14 +416,6 @@ namespace WiiGuitarLAGG
             Agregar(new RectangleF(x, y, 290, 24), accion);
         }
 
-        static void Pastilla(Graphics g, float x, float w, string texto, bool bien)
-        {
-            Color c = bien ? Dibujo.Bien : Dibujo.Tenue;
-            Dibujo.Caja(g, new RectangleF(x, 22, w, 36), 18, Color.FromArgb(bien ? 30 : 14, c), Color.FromArgb(110, c), 1.5f);
-            using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x + 14, 35, 10, 10);
-            Dibujo.Escribir(g, texto, 13, true, bien ? Dibujo.Texto : Dibujo.Tenue, new RectangleF(x + 30, 22, w - 36, 36), StringAlignment.Near);
-        }
-
         static void Tarjeta(Graphics g, RectangleF r, string titulo)
         {
             Dibujo.Caja(g, r, 16, Dibujo.Tarjeta, Dibujo.Borde, 1.5f);
@@ -330,8 +423,9 @@ namespace WiiGuitarLAGG
                 Dibujo.Escribir(g, titulo, 12, true, Dibujo.Tenue, new RectangleF(r.X + 18, r.Y + 10, r.Width - 36, 20), StringAlignment.Near);
         }
 
-        void Pintar(Graphics g, Estado e)
+        void Pintar(Graphics g)
         {
+            Estado e = De(elegido) ?? Vacio;
             zonas.Clear();
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -345,40 +439,43 @@ namespace WiiGuitarLAGG
             float xt = Icon != null ? 82 : 24;
             Dibujo.Escribir(g, "WiiGuitar", 30, true, Dibujo.Texto, new RectangleF(xt, 14, 180, 40), StringAlignment.Near);
             Dibujo.Escribir(g, "LAGG", 30, true, Dibujo.Rojo, new RectangleF(xt + 148, 14, 120, 40), StringAlignment.Near);
-            Dibujo.Escribir(g, "Tu guitarra de Wii en la PC, sin PIN", 12, false, Dibujo.Tenue, new RectangleF(xt + 3, 50, 320, 18), StringAlignment.Near);
+            Dibujo.Escribir(g, "Guitarra y batería de Wii en la PC", 12, false, Dibujo.Tenue, new RectangleF(xt + 3, 50, 320, 18), StringAlignment.Near);
 
-            Pastilla(g, 440, 150, e.Conectado ? "Control" : enlazando ? "Buscando..." : "Sin control", e.Conectado);
-            Pastilla(g, 600, 150, e.Guitarra ? "Guitarra" : "Sin guitarra", e.Guitarra);
-            Pastilla(g, 760, 120, config.Xbox ? "Xbox" : "Teclado", true);
-            // pila
-            Color pila = e.Bateria < 0 ? Dibujo.Tenue : e.Bateria < 25 ? Color.Orange : Dibujo.Bien;
-            Dibujo.Caja(g, new RectangleF(894, 30, 42, 20), 5, Dibujo.Fondo, pila, 2);
-            using (SolidBrush b = new SolidBrush(pila))
+            bool alguno = false;
+            for (int i = 0; i < Gestor.Maximo; i++)
             {
-                g.FillRectangle(b, 937, 35, 4, 10);
-                if (e.Bateria > 0) g.FillRectangle(b, 897, 33, 36 * e.Bateria / 100f, 14);
+                if (De(i) != null) alguno = true;
+                Pestana(g, i, new RectangleF(426 + i * 135, 12, 127, 60));
             }
-            Dibujo.Escribir(g, e.Bateria >= 0 ? e.Bateria + "%" : "--", 15, true, Dibujo.Texto, new RectangleF(948, 22, 74, 36), StringAlignment.Near);
+            BotonPower(g, new RectangleF(972, 20, 44, 44), alguno);
 
-            // guitarra
+            // instrumento del jugador elegido
             Tarjeta(g, new RectangleF(20, 82, 1000, 356), null);
-            string[] etiquetas = new string[5];
-            string[] botonesXbox = { "A", "B", "Y", "X", "LB" };
-            for (int i = 0; i < 5; i++) etiquetas[i] = config.Xbox ? botonesXbox[i] : Teclado.Nombre(puente.Teclas.Tecla(i));
-            Dibujo.Guitarra(g, e, etiquetas);
+            bool conTeclado = !config.Xbox && elegido == 0;
+            string[] botonesXbox = { "LT", "LB", "RB", "RT", "A", "X" };
+            string[] etiquetas = new string[6];
+            for (int i = 0; i < 6; i++)
+                etiquetas[i] = conTeclado ? Teclado.Nombre(gestor.Teclas.Tecla(i < 5 ? i : 12)) : botonesXbox[i];
+            if (e.Tipo == Instrumento.Bateria) Dibujo.Bateria(g, e, etiquetas);
+            else Dibujo.Guitarra(g, e, etiquetas);
+            Dibujo.Escribir(g, "JUGADOR " + (elegido + 1) + "  ·  " + (conTeclado ? "teclado" : "mando virtual"), 12, true,
+                            Dibujo.Tenue, new RectangleF(40, 94, 400, 20), StringAlignment.Near);
 
             // tarjeta: control
             Tarjeta(g, new RectangleF(20, 452, 320, 160), "CONTROL");
-            Boton(g, new RectangleF(38, 488, 284, 40), enlazando ? "Buscando... presiona el botón rojo" : "Enlazar control", true, Enlazar);
-            Boton(g, new RectangleF(38, 536, 138, 30), "Vibrar", false, delegate { puente.Vibrar(); });
-            Boton(g, new RectangleF(184, 536, 138, 30), "Calibrar", false, delegate { puente.Calibrar(); });
-            Dibujo.Escribir(g, "Jugador", 13, false, Dibujo.Texto, new RectangleF(38, 574, 70, 28), StringAlignment.Near);
-            Segmentos(g, new RectangleF(110, 573, 212, 30), new string[] { "1", "2", "3", "4" }, puente.Jugador - 1,
+            Boton(g, new RectangleF(38, 488, 178, 40), enlazando ? "Buscando..."
+                  : alguno ? "Enlazar otro" : "Enlazar control", true, Enlazar);
+            Boton(g, new RectangleF(224, 488, 98, 40), "Restablecer", false, Restablecer);
+            Boton(g, new RectangleF(38, 536, 90, 30), "Vibrar", false, delegate { ConElegido(d => d.Vibrar()); });
+            Boton(g, new RectangleF(135, 536, 90, 30), "Calibrar", false, delegate { ConElegido(d => d.Calibrar()); });
+            Boton(g, new RectangleF(232, 536, 90, 30), "Apagar", false, delegate { ConElegido(d => d.Apagar()); });
+            Dibujo.Escribir(g, "Mover a", 13, false, Dibujo.Texto, new RectangleF(38, 574, 70, 28), StringAlignment.Near);
+            Segmentos(g, new RectangleF(110, 573, 212, 30), new string[] { "J1", "J2", "J3", "J4" }, elegido,
                       delegate(int n) { PonerJugador(n + 1); });
 
             // tarjeta: salida
             Tarjeta(g, new RectangleF(360, 452, 320, 160), "SALIDA");
-            Segmentos(g, new RectangleF(378, 488, 284, 36), new string[] { "Teclado", "Mando Xbox" }, config.Xbox ? 1 : 0,
+            Segmentos(g, new RectangleF(378, 488, 284, 36), new string[] { "J1 en teclado", "Todos en Xbox" }, config.Xbox ? 1 : 0,
                       delegate(int n) { PonerSalida(n == 1); });
             Boton(g, new RectangleF(378, 534, 284, 32), "Cambiar teclas", false, delegate { panelTeclas = true; editando = -1; });
             Interruptor(g, 378, 577, "Minimizar a la bandeja", config.Bandeja, delegate { config.Bandeja = !config.Bandeja; config.Guardar(); });
@@ -388,8 +485,7 @@ namespace WiiGuitarLAGG
             Interruptor(g, 712, 487, "Activar al inclinar la guitarra", config.Inclinar, delegate
             {
                 config.Inclinar = !config.Inclinar;
-                puente.InclinarActivo = config.Inclinar;
-                if (!config.Inclinar) puente.E.Inclinada = false;
+                gestor.InclinarActivo = config.Inclinar;
                 config.Guardar();
             });
             Dibujo.Escribir(g, "Ángulo necesario (arrastra la marca)", 12, false, Dibujo.Tenue, new RectangleF(712, 522, 290, 20), StringAlignment.Near);
@@ -401,11 +497,22 @@ namespace WiiGuitarLAGG
             Dibujo.Escribir(g, "Actívalo después de configurar el juego.", 12, false, Dibujo.Tenue, new RectangleF(712, 578, 295, 22), StringAlignment.Near);
 
             // registro
-            Tarjeta(g, new RectangleF(20, 624, 1000, 82), null);
+            Tarjeta(g, new RectangleF(20, 624, 660, 82), null);
             int desde = Math.Max(0, mensajes.Count - 3);
             for (int i = desde; i < mensajes.Count; i++)
                 Dibujo.Escribir(g, mensajes[i], 13, false, i == mensajes.Count - 1 ? Dibujo.Texto : Dibujo.Tenue,
-                                new RectangleF(38, 634 + (i - desde) * 22, 964, 20), StringAlignment.Near);
+                                new RectangleF(38, 634 + (i - desde) * 22, 630, 20), StringAlignment.Near);
+
+            // tarjeta: ahorro de pila
+            Tarjeta(g, new RectangleF(700, 624, 320, 82), "APAGAR CONTROL SIN USO");
+            int[] minutos = { 0, 5, 10, 15 };
+            Segmentos(g, new RectangleF(712, 660, 296, 34), new string[] { "Nunca", "5 min", "10 min", "15 min" },
+                      Array.IndexOf(minutos, config.Apagado), delegate(int n)
+            {
+                config.Apagado = minutos[n];
+                gestor.MinutosSinUso = minutos[n];
+                config.Guardar();
+            });
 
             if (panelTeclas) PintarTeclas(g);
         }
@@ -422,17 +529,17 @@ namespace WiiGuitarLAGG
             for (int i = 0; i < Teclado.Acciones.Length; i++)
             {
                 int n = i;
-                float x = 210 + (i / 6) * 320, y = 222 + (i % 6) * 50;
+                float x = 210 + (i / 7) * 320, y = 216 + (i % 7) * 44;
                 if (i < 5) using (SolidBrush b = new SolidBrush(Dibujo.Trastes[i])) g.FillEllipse(b, x, y + 13, 12, 12);
                 Dibujo.Escribir(g, Teclado.Acciones[i], 14, false, Dibujo.Texto, new RectangleF(x + (i < 5 ? 20 : 0), y, 170, 38), StringAlignment.Near);
                 RectangleF r = new RectangleF(x + 175, y + 2, 115, 34);
                 bool encima = r.Contains(raton);
                 Dibujo.Caja(g, r, 9, editando == i ? Color.FromArgb(60, Dibujo.Cian) : Color.FromArgb(encima ? 62 : 40, encima ? 62 : 40, encima ? 80 : 54),
                             editando == i ? Dibujo.Cian : Dibujo.Borde, 1.5f);
-                Dibujo.Escribir(g, editando == i ? "..." : Teclado.Nombre(puente.Teclas.Tecla(i)), 14, true, Color.White, r, StringAlignment.Center);
+                Dibujo.Escribir(g, editando == i ? "..." : Teclado.Nombre(gestor.Teclas.Tecla(i)), 14, true, Color.White, r, StringAlignment.Center);
                 Agregar(r, delegate { editando = n; });
             }
-            RectangleF restaurar = new RectangleF(210, 534, 200, 36), listo = new RectangleF(630, 534, 200, 36);
+            RectangleF restaurar = new RectangleF(210, 538, 200, 36), listo = new RectangleF(630, 538, 200, 36);
             Dibujo.Caja(g, restaurar, 10, Color.FromArgb(40, 40, 54), Dibujo.Borde, 1.5f);
             Dibujo.Escribir(g, "Restaurar originales", 14, true, Color.White, restaurar, StringAlignment.Center);
             Agregar(restaurar, delegate { for (int i = 0; i < Teclado.PorDefecto.Length; i++) CambiarTecla(i, Teclado.PorDefecto[i]); editando = -1; });
