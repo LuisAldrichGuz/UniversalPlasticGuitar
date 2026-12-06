@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace WiiGuitarLAGG
+namespace UniversalPlasticGuitar
 {
     // Enlaza, apaga y olvida controles de Wii. El usuario no escribe ningún PIN: el control espera
     // como clave los 6 bytes de una dirección Bluetooth (método que también usa WiitarThing).
@@ -174,7 +174,7 @@ namespace WiiGuitarLAGG
             RADIO_INFO propia = new RADIO_INFO();
             propia.dwSize = (uint)Marshal.SizeOf(typeof(RADIO_INFO));
             uint r = BluetoothGetRadioInfo(radio, ref propia);
-            if (r != 0) return "no pude leer el adaptador Bluetooth (código " + r + ")";
+            if (r != 0) return L.T("no pude leer el adaptador Bluetooth (código ", "could not read the Bluetooth adapter (code ") + r + ")";
 
             // botón rojo: clave = dirección de la PC. Botones 1 + 2: clave = dirección del control
             DEVICE_INFO copia = info;
@@ -185,9 +185,10 @@ namespace WiiGuitarLAGG
                 copia = info;
                 aut = BluetoothAuthenticateDevice(IntPtr.Zero, radio, ref copia, Clave(info.Address), 6);
             }
-            log("Clave automática: botón rojo = " + autRojo + (autRojo == aut ? "" : ", 1 + 2 = " + aut) + " (0 es correcto).");
+            log(L.T("Clave automática: botón rojo = ", "Automatic key: red button = ") + autRojo + (autRojo == aut ? "" : ", 1 + 2 = " + aut)
+                + L.T(" (0 es correcto).", " (0 is good)."));
             if (aut != 0 && aut != 259)
-                return "el control no aceptó la clave, códigos " + autRojo + " y " + aut;
+                return L.T("el control no aceptó la clave, códigos ", "the remote rejected the key, codes ") + autRojo + " / " + aut;
 
             Guid hid = new Guid("00001124-0000-1000-8000-00805f9b34fb");
             Guid[] servicios = new Guid[16];
@@ -202,27 +203,30 @@ namespace WiiGuitarLAGG
                 activar = BluetoothSetServiceState(radio, ref copia, ref hid, 1);
             }
             if (activar == 0) return null;
-            return "clave " + autRojo + "/" + aut + ", servicios " + enumerar + ", activar " + activar;
+            return L.T("clave ", "key ") + autRojo + "/" + aut + L.T(", servicios ", ", services ") + enumerar + L.T(", activar ", ", enable ") + activar;
         }
+
+        static string Enlazado() { return L.T("¡Control enlazado!", "Remote paired!"); }
 
         // Enlaza un control más: termina cuando aumenta la cantidad de controles que responden
         // pausar(true) pide no tocar el control mientras se está enlazando
         public static void Enlazar(Action<string> log, Func<int> conectados, Func<bool> cancelar, Action<bool> pausar)
         {
             IntPtr radio = AbrirRadio();
-            if (radio == IntPtr.Zero) { log("No encuentro el Bluetooth. Enciéndelo en Windows."); return; }
+            if (radio == IntPtr.Zero) { log(L.T("No encuentro el Bluetooth. Enciéndelo en Windows.", "Could not find Bluetooth. Turn it on in Windows.")); return; }
             try
             {
                 int antes = conectados();
                 // sin ninguno respondiendo, cualquier enlace guardado es basura: se empieza de cero
                 int borrados = Olvidar(antes == 0);
-                if (borrados > 0) log("Borré " + borrados + " enlace(s) viejo(s).");
+                if (borrados > 0) log(L.T("Borré " + borrados + " enlace(s) viejo(s).", "Removed " + borrados + " old pairing(s)."));
 
-                log("Buscando... presiona el botón ROJO (o 1 + 2) y repítelo si las luces se apagan.");
+                log(L.T("Buscando... presiona el botón ROJO (o 1 + 2) y repítelo si las luces se apagan.",
+                        "Searching... press the RED button (or 1 + 2) again if the lights turn off."));
                 Stopwatch reloj = Stopwatch.StartNew();
                 while (reloj.Elapsed.TotalSeconds < 60 && !cancelar())
                 {
-                    if (conectados() > antes) { log("¡Control enlazado!"); return; }
+                    if (conectados() > antes) { log(Enlazado()); return; }
 
                     foreach (DEVICE_INFO encontrado in Controles(radio, true))
                     {
@@ -235,7 +239,7 @@ namespace WiiGuitarLAGG
                             continue;
                         }
 
-                        log("Encontrado: " + info.Name + ". Enlazando...");
+                        log(L.T("Encontrado: " + info.Name + ". Enlazando...", "Found: " + info.Name + ". Pairing..."));
                         string fallo;
                         pausar(true);
                         try { fallo = Emparejar(radio, info, log); }
@@ -244,26 +248,27 @@ namespace WiiGuitarLAGG
                         {
                             ulong mala = info.Address;
                             BluetoothRemoveDevice(ref mala);
-                            log("No se pudo enlazar (" + fallo + "). Presiona el botón rojo otra vez.");
+                            log(L.T("No se pudo enlazar (", "Could not pair (") + fallo + L.T("). Presiona el botón rojo otra vez.", "). Press the red button again."));
                             break;
                         }
-                        log("Enlazado. Esperando que responda...");
+                        log(L.T("Enlazado. Esperando que responda...", "Paired. Waiting for it to answer..."));
                         Stopwatch espera = Stopwatch.StartNew();
                         while (espera.Elapsed.TotalSeconds < 25 && !cancelar())
                         {
-                            if (conectados() > antes) { log("¡Control enlazado!"); return; }
+                            if (conectados() > antes) { log(Enlazado()); return; }
                             Thread.Sleep(200);
                         }
                         // si Windows lo ve conectado se conserva; si no, se borra para empezar limpio
                         bool sigue = Controles(radio, false).Exists(c => c.Address == info.Address && c.Connected != 0);
                         if (!sigue) { ulong dir = info.Address; BluetoothRemoveDevice(ref dir); }
-                        log("No respondió. Reintento: presiona el botón rojo otra vez.");
+                        log(L.T("No respondió. Reintento: presiona el botón rojo otra vez.", "No answer. Retrying: press the red button again."));
                         break;
                     }
                     Thread.Sleep(300);
                 }
-                if (!cancelar()) log(conectados() > antes ? "¡Control enlazado!"
-                    : "No apareció. Revisa las pilas, pulsa Borrar y vuelve a intentar.");
+                if (!cancelar()) log(conectados() > antes ? Enlazado()
+                    : L.T("No apareció. Revisa las pilas, pulsa Borrar y vuelve a intentar.",
+                          "It did not show up (could not find it). Check the batteries, remove pairings and try again."));
             }
             finally { CloseHandle(radio); }
         }

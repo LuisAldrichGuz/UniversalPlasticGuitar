@@ -2,53 +2,83 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
-namespace WiiGuitarLAGG
+namespace UniversalPlasticGuitar
 {
-    // Los instrumentos en vivo, con la distribución de los reales
+    // Los instrumentos en vivo. Las dos guitarras están trazadas sobre fotos de frente de las reales:
+    // la Les Paul de Guitar Hero III para Wii y la de 6 trastes de Guitar Hero Live.
     static class Dibujo
     {
-        static Color Mezcla(Color a, Color b, float t)
+        static Color Mezcla(Color a, Color b, float t) { return Tema.Mezcla(a, b, t); }
+        static Color Gris(int v) { return Color.FromArgb(v, v, Math.Min(255, v + 5)); }
+
+        static readonly Color Oro = Color.FromArgb(214, 176, 96);
+        static readonly Color Crema = Color.FromArgb(232, 226, 210);
+
+        // ---------- materiales ----------
+        // luz tenue detrás del instrumento
+        public static void Foco(Graphics g, RectangleF r)
         {
-            return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
-        }
-
-        static readonly Color Negro = Color.FromArgb(18, 16, 19);
-        static readonly Color Negro2 = Color.FromArgb(38, 35, 40);
-        static readonly Color Plata = Color.FromArgb(186, 188, 198);
-        static readonly Color Jugador = Color.FromArgb(70, 150, 255);
-
-        // ====================== Guitarra Les Paul de Wii ======================
-        // Se dibuja con las medidas tomadas de una guitarra real (vista de frente, clavijero a la derecha)
-        // y se amplía para llenar la tarjeta.
-        const float Escala = 1.42f;
-
-        public static GraphicsPath Cuerpo()
-        {
-            PointF[] pts =
+            RectangleF e = new RectangleF(r.X + r.Width * 0.04f, r.Y + r.Height * 0.08f, r.Width * 0.92f, r.Height * 0.86f);
+            using (GraphicsPath p = new GraphicsPath())
             {
-                new PointF(322, 228), new PointF(357, 224), new PointF(362, 202), new PointF(350, 178),
-                new PointF(325, 164), new PointF(295, 162), new PointF(266, 170), new PointF(240, 164),
-                new PointF(212, 146), new PointF(176, 138), new PointF(137, 143), new PointF(104, 160),
-                new PointF(82, 190), new PointF(73, 228), new PointF(74, 268), new PointF(86, 306),
-                new PointF(112, 334), new PointF(147, 354), new PointF(188, 362), new PointF(226, 354),
-                new PointF(256, 334), new PointF(286, 318), new PointF(314, 319), new PointF(337, 327),
-                new PointF(327, 314), new PointF(319, 298), new PointF(319, 282), new PointF(330, 272),
-                new PointF(354, 268), new PointF(330, 250)
-            };
-            GraphicsPath p = new GraphicsPath();
-            p.AddClosedCurve(pts, 0.38f);
-            return p;
+                p.AddEllipse(e);
+                using (PathGradientBrush b = new PathGradientBrush(p))
+                {
+                    b.CenterColor = Color.FromArgb(88, 200, 16, 46);
+                    b.SurroundColors = new Color[] { Color.FromArgb(0, 109, 0, 18) };
+                    g.FillPath(b, p);
+                }
+            }
         }
 
-        // los botones de traste reales son piezas negras en forma de U con el borde de color
-        static GraphicsPath Traste(float x)
+        static void Sombra(Graphics g, GraphicsPath p, float dx, float dy)
         {
-            GraphicsPath p = new GraphicsPath();
-            p.AddLine(x, 235, x, 251);
-            p.AddArc(x, 238, 24, 26, 180, -180);
-            p.AddLine(x + 24, 251, x + 24, 235);
-            p.CloseFigure();
-            return p;
+            using (GraphicsPath s = (GraphicsPath)p.Clone())
+            using (Matrix m = new Matrix())
+            {
+                m.Translate(dx, dy);
+                s.Transform(m);
+                for (int i = 4; i >= 1; i--)
+                    using (Pen pen = new Pen(Color.FromArgb(17, 0, 0, 0), i * 9)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, s); }
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillPath(b, s);
+            }
+        }
+
+        static void Pieza(Graphics g, GraphicsPath p, Color arriba, Color abajo)
+        {
+            RectangleF r = p.GetBounds();
+            r.Inflate(1, 1);
+            using (LinearGradientBrush b = new LinearGradientBrush(r, arriba, abajo, 90f)) g.FillPath(b, p);
+        }
+
+        static void Placa(Graphics g, RectangleF r, float radio, Color arriba, Color abajo)
+        {
+            using (GraphicsPath p = Tema.Redondo(r, radio)) Pieza(g, p, arriba, abajo);
+        }
+
+        static void Filo(Graphics g, GraphicsPath p, Color c, float grosor)
+        {
+            using (Pen pen = new Pen(c, grosor)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, p); }
+        }
+
+        static void Esfera(Graphics g, float x, float y, float radio, Color luz, Color borde)
+        {
+            using (GraphicsPath p = new GraphicsPath())
+            {
+                p.AddEllipse(x - radio, y - radio, radio * 2, radio * 2);
+                using (PathGradientBrush b = new PathGradientBrush(p))
+                {
+                    b.CenterPoint = new PointF(x - radio * 0.3f, y - radio * 0.35f);
+                    b.CenterColor = luz;
+                    b.SurroundColors = new Color[] { borde };
+                    g.FillPath(b, p);
+                }
+            }
+        }
+
+        static void Linea(Graphics g, PointF a, PointF b, Color c, float grosor)
+        {
+            using (Pen p = new Pen(c, grosor)) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, a, b); }
         }
 
         static PointF Polar(PointF centro, double grados, float largo)
@@ -57,254 +87,483 @@ namespace WiiGuitarLAGG
             return new PointF(centro.X + (float)Math.Cos(a) * largo, centro.Y + (float)Math.Sin(a) * largo);
         }
 
-        static void Linea(Graphics g, PointF a, PointF b, Color c, float grosor)
+        static void Aura(Graphics g, GraphicsPath p, Color c)
         {
-            using (Pen p = new Pen(c, grosor)) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, a, b); }
+            for (int k = 4; k >= 1; k--)
+                using (Pen pen = new Pen(Color.FromArgb(46, c), k * 9)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, p); }
         }
 
-        // whammy: 0..100 ya suavizado; jugador: 0..3; etiquetas: verde, rojo, amarillo, azul, naranja
-        public static void Guitarra(Graphics g, Estado e, float whammy, string[] etiquetas, int jugador)
+        static PointF[] Puntos(params float[] v)
         {
+            PointF[] r = new PointF[v.Length / 2];
+            for (int i = 0; i < r.Length; i++) r[i] = new PointF(v[i * 2], v[i * 2 + 1]);
+            return r;
+        }
+
+        // ============================ Contornos =============================
+        // Coordenadas propias de cada guitarra, con el clavijero a la derecha
+
+        static readonly PointF[] BordeWii = Puntos(
+            90, 85, 130, 52, 200, 35, 280, 38, 350, 60, 400, 95, 445, 132, 492, 156, 540, 161, 590, 147,
+            640, 124, 672, 128, 697, 162, 708, 205, 706, 262, 690, 318, 642, 343, 612, 364, 601, 392, 607, 422,
+            628, 446, 643, 462, 626, 471, 590, 462, 545, 444, 500, 426, 455, 429, 420, 456, 380, 486, 330, 506,
+            270, 513, 200, 505, 140, 481, 90, 441, 50, 391, 30, 331, 22, 270, 25, 201, 40, 141, 62, 108);
+
+        static readonly PointF[] BordeLive = Puntos(
+            705, 184, 672, 175, 648, 160, 647, 137, 668, 112, 708, 93, 752, 84, 771, 74, 762, 59, 722, 48,
+            648, 39, 575, 45, 505, 55, 435, 46, 355, 20, 268, 6, 200, 7, 150, 20, 113, 52, 90, 100,
+            75, 162, 70, 225, 74, 285, 85, 372, 107, 427, 142, 455, 200, 466, 270, 462, 332, 448, 382, 420,
+            432, 402, 492, 400, 552, 416, 602, 431, 645, 441, 673, 431, 683, 417, 668, 405, 636, 398, 596, 383,
+            567, 360, 563, 335, 580, 313, 612, 301, 660, 296, 705, 292, 712, 238);
+
+        static readonly PointF[] PalaWii = Puntos(
+            1358, 237, 1375, 249, 1395, 227, 1415, 221, 1461, 230, 1501, 234, 1540, 233, 1574, 227, 1578, 258,
+            1579, 270, 1590, 282, 1592, 292, 1590, 305, 1585, 318, 1582, 340, 1585, 368, 1570, 371, 1539, 365,
+            1492, 359, 1461, 359, 1426, 366, 1408, 367, 1391, 343, 1370, 332, 1358, 337);
+
+        static readonly PointF[] PalaLive = Puntos(
+            1308, 209, 1332, 202, 1350, 170, 1368, 172, 1422, 188, 1462, 198, 1528, 196, 1540, 205, 1576, 308,
+            1572, 319, 1522, 306, 1452, 300, 1402, 309, 1368, 326, 1355, 323, 1348, 300, 1322, 282, 1308, 280);
+
+        public static GraphicsPath Cuerpo(bool live)
+        {
+            GraphicsPath p = new GraphicsPath();
+            p.AddClosedCurve(live ? BordeLive : BordeWii, 0.4f);
+            return p;
+        }
+
+        static readonly float[] ColumnaWii = { 1324, 1269, 1215, 1164, 1112 }; // verde ... naranja
+        static readonly float[] ColumnaLive = { 1280, 1228, 1176 };            // columnas 1, 2 y 3
+
+        public static PointF CentroTraste(bool live, int i)
+        {
+            if (!live) return new PointF(ColumnaWii[i], 287);
+            return new PointF(ColumnaLive[i % 3], i < 3 ? 224 : 265);
+        }
+
+        public static PointF CentroRasgueo(bool live) { return live ? new PointF(426, 241) : new PointF(381, 288); }
+
+        // ============================ Colocación ============================
+        // la guitarra gira como la real y se acomoda para no salirse del área
+        static void Colocar(Graphics g, bool live, RectangleF area, float angulo)
+        {
+            using (GraphicsPath contorno = Cuerpo(live))
+            {
+                contorno.AddPolygon(live ? PalaLive : PalaWii);
+                RectangleF quieta = contorno.GetBounds();
+                float tope = Math.Min(area.Width / quieta.Width, area.Height / quieta.Height);
+                using (Matrix giro = new Matrix())
+                {
+                    giro.Rotate(-angulo);
+                    using (GraphicsPath girada = (GraphicsPath)contorno.Clone())
+                    {
+                        girada.Flatten(giro, 1);
+                        RectangleF r = girada.GetBounds();
+                        r.Inflate(14, 14);
+                        float s = Math.Min(tope, Math.Min(area.Width / r.Width, area.Height / r.Height));
+                        g.TranslateTransform(area.X + area.Width / 2, area.Y + area.Height / 2);
+                        g.ScaleTransform(s, s);
+                        g.TranslateTransform(-(r.X + r.Width / 2), -(r.Y + r.Height / 2));
+                        g.RotateTransform(-angulo);
+                    }
+                }
+            }
+        }
+
+        // whammy: 0..100 ya suavizado; angulo: grados que está levantado el mástil
+        public static void Guitarra(Graphics g, Estado e, float whammy, RectangleF area, float angulo,
+                                    float[] notas, float rasgueo, float tiempo)
+        {
+            bool live = e.Tipo == Instrumento.GuitarraLive;
             bool estrella = e.Menos || e.Inclinada;
             GraphicsState antes = g.Save();
-            g.TranslateTransform(520 - 400 * Escala, 258 - 250 * Escala);
-            g.ScaleTransform(Escala, Escala);
+            Colocar(g, live, area, angulo);
+            if (live) Live(g, e, whammy, estrella); else Wii(g, e, whammy, estrella);
+            if (notas != null) Efectos.Guitarra(g, notas, rasgueo, live);
+            if (estrella && tiempo >= 0) Efectos.StarPower(g, tiempo, live);
+            g.Restore(antes);
+        }
 
-            // cuerpo blanco con canto negro, sombra dura y aura de Star Power
-            using (GraphicsPath cuerpo = Cuerpo())
+        // la guitarra de Wii sin pulsaciones, para dibujos pequeños; el centro queda en (810, 275)
+        public static void Silueta(Graphics g)
+        {
+            Estado e = new Estado();
+            e.Tipo = Instrumento.Guitarra;
+            Wii(g, e, 0, false);
+        }
+
+        static void Resplandor(Graphics g, GraphicsPath p)
+        {
+            for (int i = 5; i >= 1; i--)
+                using (Pen pen = new Pen(Color.FromArgb(34, Tema.Cian), i * 15)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, p); }
+        }
+
+        // ====================== Les Paul de Wii ======================
+        static void Wii(Graphics g, Estado e, float whammy, bool estrella)
+        {
+            Color negro = Color.FromArgb(17, 17, 19), orilla = Color.FromArgb(92, 96, 106);
+
+            using (GraphicsPath cuerpo = Cuerpo(false))
             {
-                if (estrella)
-                    for (int i = 5; i >= 1; i--)
-                        using (Pen p = new Pen(Color.FromArgb(40, Tema.Cian), i * 7)) { p.LineJoin = LineJoin.Round; g.DrawPath(p, cuerpo); }
-                using (GraphicsPath s = (GraphicsPath)cuerpo.Clone())
+                using (GraphicsPath canto = (GraphicsPath)cuerpo.Clone()) // el grosor de la caja, en negro
                 using (Matrix m = new Matrix())
                 {
-                    m.Translate(6, 7);
-                    s.Transform(m);
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 109, 0, 18))) g.FillPath(b, s);
+                    m.Translate(7, 17);
+                    canto.Transform(m);
+                    Sombra(g, canto, 6, 20);
+                    if (estrella) Resplandor(g, canto);
+                    using (SolidBrush b = new SolidBrush(negro)) g.FillPath(b, canto);
+                    Filo(g, canto, orilla, 2.5f);
                 }
-                using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(70, 130, 300, 240),
-                           Color.FromArgb(252, 251, 247), Color.FromArgb(212, 209, 204), 75f))
+                using (Pen p = new Pen(negro, 17)) { p.LineJoin = LineJoin.Round; g.DrawPath(p, cuerpo); }
+                RectangleF r = cuerpo.GetBounds();
+                using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(255, 255, 253), Color.FromArgb(212, 212, 216), 65f))
                     g.FillPath(b, cuerpo);
-                using (Pen p = new Pen(estrella ? Tema.Cian : Negro, 5)) { p.LineJoin = LineJoin.Round; g.DrawPath(p, cuerpo); }
+                Filo(g, cuerpo, estrella ? Tema.Cian : Color.FromArgb(150, 255, 255, 255), estrella ? 7 : 2);
             }
 
             // mástil
-            using (SolidBrush b = new SolidBrush(Negro)) g.FillRectangle(b, 312, 229, 332, 41);
-            using (Pen p = new Pen(Color.FromArgb(52, 48, 55), 1.5f))
-                for (float x = 330; x < 462; x += 17) g.DrawLine(p, x, 230, x - (x - 330) * 0.01f, 269);
-            using (Pen p = new Pen(Plata, 2)) g.DrawLine(p, 636, 230, 636, 269);
+            RectangleF mastil = new RectangleF(586, 236, 780, 102);
+            Placa(g, new RectangleF(590, 250, 760, 104), 6, Color.FromArgb(60, 0, 0, 0), Color.FromArgb(60, 0, 0, 0));
+            Placa(g, mastil, 5, Gris(44), Gris(13));
+            for (float x = 622; x < 1070; x += 41)
+            {
+                Linea(g, new PointF(x, 241), new PointF(x, 333), Gris(8), 4);
+                Linea(g, new PointF(x + 3, 241), new PointF(x + 3, 333), Gris(52), 1.5f);
+            }
+            Tema.Contorno(g, mastil, 5, orilla, 2);
 
             // clavijero
-            PointF[] cabeza =
+            using (GraphicsPath pala = new GraphicsPath())
             {
-                new PointF(636, 229), new PointF(651, 218), new PointF(673, 222), new PointF(700, 215), new PointF(729, 223),
-                new PointF(720, 250), new PointF(729, 281), new PointF(700, 286), new PointF(673, 278), new PointF(651, 282),
-                new PointF(636, 270)
-            };
-            using (SolidBrush b = new SolidBrush(Negro)) g.FillPolygon(b, cabeza);
-            using (Pen p = new Pen(Negro2, 1.5f)) g.DrawPolygon(p, cabeza);
-            for (int i = 0; i < 3; i++)
-                foreach (float y in new float[] { 231, 269 })
-                {
-                    Tema.Circulo(g, 662 + i * 23, y, 5.5f, Negro2);
-                    Tema.Circulo(g, 660.5f + i * 23, y - 1.5f, 2, Plata);
-                }
+                pala.AddPolygon(PalaWii);
+                Sombra(g, pala, 6, 18);
+                Pieza(g, pala, Gris(40), Gris(12));
+                Filo(g, pala, orilla, 2.5f);
+            }
+            foreach (PointF c in Puntos(1447, 256, 1495, 257, 1542, 259, 1452, 332, 1500, 334, 1547, 335))
+            {
+                Esfera(g, c.X, c.Y, 14, Gris(84), Gris(10));
+                Esfera(g, c.X - 1, c.Y - 1, 7, Gris(120), Gris(26));
+            }
 
-            // trastes: de la punta hacia el cuerpo, verde, rojo, amarillo, azul y naranja
+            // trastes: piezas en U con el filo de color
             bool[] activos = { e.Verde, e.Rojo, e.Amarillo, e.Azul, e.Naranja };
             for (int i = 0; i < 5; i++)
             {
-                float x = 598 - i * 32;
+                float x = ColumnaWii[i] - 22;
                 Color c = Tema.Trastes[i];
-                using (GraphicsPath p = Traste(x))
+                using (GraphicsPath u = new GraphicsPath())
                 {
+                    u.AddArc(x, 257, 12, 12, 180, 90);
+                    u.AddArc(x + 32, 257, 12, 12, 270, 90);
+                    u.AddArc(x, 276, 44, 42, 0, 180);
+                    u.CloseFigure();
                     if (activos[i])
                     {
-                        for (int k = 4; k >= 1; k--)
-                            using (Pen aura = new Pen(Color.FromArgb(50, c), k * 5)) { aura.LineJoin = LineJoin.Round; g.DrawPath(aura, p); }
-                        using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p);
-                        using (Pen pen = new Pen(Color.White, 2)) g.DrawPath(pen, p);
-                        Tema.Redonda(g, new RectangleF(x + 5, 239, 14, 5), 2.5f, Color.FromArgb(180, 255, 255, 255));
+                        Aura(g, u, c);
+                        Pieza(g, u, Mezcla(c, Color.White, 0.55f), c);
+                        Filo(g, u, Color.White, 5);
                     }
                     else
                     {
-                        using (SolidBrush b = new SolidBrush(Mezcla(Negro, c, 0.16f))) g.FillPath(b, p);
-                        using (Pen pen = new Pen(c, 2.6f)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, p); }
+                        Pieza(g, u, Gris(34), Gris(6));
+                        Filo(g, u, c, 6.5f);
                     }
                 }
-                Tema.Titulo(g, etiquetas[i], 11, activos[i] ? c : Tema.Tenue, new RectangleF(x - 8, 274, 40, 18), StringAlignment.Center, 0);
             }
 
-            // hueco superior donde va el control, con sus luces de jugador
-            Tema.Redonda(g, new RectangleF(112, 189, 132, 31), 6, Negro);
-            Tema.Redonda(g, new RectangleF(125, 197, 24, 15), 3, Color.FromArgb(150, 152, 162));
-            Tema.Redonda(g, new RectangleF(147, 195, 92, 19), 5, Color.FromArgb(230, 231, 236));
-            for (int i = 0; i < 4; i++)
-                Tema.Circulo(g, 163 + i * 12, 204.5f, 3, e.Conectado && i == jugador ? Jugador : Color.FromArgb(150, 152, 160));
-            Tema.Aro(g, 226, 204.5f, 5.5f, Color.FromArgb(150, 152, 160), 1.5f);
+            // hueco de la caja (ahí se mete el control, que no se dibuja)
+            Placa(g, new RectangleF(105, 147, 320, 76), 12, Gris(176), Gris(236));
+            Placa(g, new RectangleF(109, 151, 312, 68), 9, Gris(5), Gris(26));
 
-            // joystick junto al mástil
+            // joystick
             PointF[] octagono = new PointF[8];
-            for (int i = 0; i < 8; i++) octagono[i] = Polar(new PointF(324, 201), 22.5 + i * 45, 15);
-            using (SolidBrush b = new SolidBrush(Negro)) g.FillPolygon(b, octagono);
-            float jx = 324 + (e.StickX - 32) * 6 / 32f, jy = 201 - (e.StickY - 32) * 6 / 32f;
-            Tema.Circulo(g, jx, jy, 8, Color.FromArgb(62, 58, 66));
-            Tema.Circulo(g, jx - 2, jy - 2, 3, Color.FromArgb(120, 116, 126));
+            for (int i = 0; i < 8; i++) octagono[i] = Polar(new PointF(621, 179), 22.5 + i * 45, 35);
+            using (GraphicsPath p = new GraphicsPath())
+            {
+                p.AddPolygon(octagono);
+                Sombra(g, p, 3, 7);
+                Pieza(g, p, Gris(50), Gris(8));
+            }
+            float jx = 621 + (e.StickX - 32) * 13 / 32f, jy = 179 - (e.StickY - 32) * 13 / 32f;
+            Esfera(g, jx, jy, 21, Gris(118), Gris(14));
 
             // barra de rasgueo
-            Tema.Redonda(g, new RectangleF(178, 233, 96, 31), 15.5f, Negro);
-            float dy = e.Arriba ? -7 : e.Abajo ? 7 : 0;
-            RectangleF barra = new RectangleF(191, 241.5f + dy, 70, 14);
-            if (e.Arriba || e.Abajo) Tema.Redonda(g, RectangleF.Inflate(barra, 5, 5), 12, Color.FromArgb(150, Tema.Marca));
-            Tema.Redonda(g, barra, 7, e.Arriba || e.Abajo ? Color.White : Color.FromArgb(56, 52, 60));
-            using (Pen p = new Pen(e.Arriba || e.Abajo ? Color.FromArgb(150, 150, 160) : Color.FromArgb(104, 100, 110), 1.2f))
-                for (int i = -1; i <= 1; i++) g.DrawLine(p, 199, barra.Y + 7 + i * 3.5f, 253, barra.Y + 7 + i * 3.5f);
-            using (SolidBrush b = new SolidBrush(e.Arriba ? Tema.Marca : Color.FromArgb(70, 0, 0, 0)))
-                g.FillPolygon(b, new PointF[] { new PointF(226, 221), new PointF(236, 230), new PointF(216, 230) });
-            using (SolidBrush b = new SolidBrush(e.Abajo ? Tema.Marca : Color.FromArgb(70, 0, 0, 0)))
-                g.FillPolygon(b, new PointF[] { new PointF(226, 277), new PointF(236, 268), new PointF(216, 268) });
+            RectangleF ranura = new RectangleF(274, 256, 215, 64);
+            bool movida = e.Arriba || e.Abajo;
+            if (movida) Tema.Redonda(g, RectangleF.Inflate(ranura, 12, 12), 44, Color.FromArgb(120, Tema.Marca));
+            Placa(g, ranura, 32, Gris(40), Gris(8));
+            Placa(g, new RectangleF(292, 266, 180, 44), 22, Gris(3), Gris(24));
+            float dy = e.Arriba ? -11 : e.Abajo ? 11 : 0;
+            Placa(g, new RectangleF(303, 272 + dy, 158, 32), 7, movida ? Color.White : Gris(92), movida ? Gris(190) : Gris(30));
+            for (int i = 0; i < 2; i++)
+                Linea(g, new PointF(312, 283 + dy + i * 11), new PointF(452, 283 + dy + i * 11), movida ? Gris(120) : Gris(10), 4);
 
-            // + y −
-            Linea(g, new PointF(134, 259), new PointF(108, 277), Negro, 31);
-            BotonRedondo(g, 134, 259, "+", e.Mas, Color.White);
-            BotonRedondo(g, 108, 277, "−", estrella, Tema.Cian);
+            // botones + y −, en su pieza doble
+            using (Pen p = new Pen(negro, 56)) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLine(p, 154, 321, 101, 355); }
+            Tema.Circulo(g, 154, 321, 35, negro);
+            Tema.Circulo(g, 101, 355, 36, negro);
+            Redondo(g, 154, 321, 23, "+", e.Mas, Color.White);
+            Redondo(g, 101, 355, 24, "−", estrella, Tema.Cian);
 
-            // palanca de whammy: gira desde su base y marca su recorrido
-            PointF eje = new PointF(141, 308);
-            const float reposo = -17, recorrido = 40;
+            // whammy: varilla metálica con punta negra, gira desde su base
+            Placa(g, new RectangleF(136, 396, 84, 50), 11, Gris(36), Gris(6));
+            Varilla(g, new PointF(166, 421), -13.5f, 32, whammy, 140, 190, 9, 22);
+        }
+
+        static void Redondo(Graphics g, float x, float y, float radio, string signo, bool activo, Color c)
+        {
+            if (activo) { Tema.Circulo(g, x, y, radio + 18, Color.FromArgb(80, c)); Tema.Circulo(g, x, y, radio + 8, Color.FromArgb(140, c)); }
+            Esfera(g, x, y, radio, activo ? Color.White : Gris(112), activo ? c : Gris(16));
+            Tema.Escribir(g, signo, radio * 1.3f, true, activo ? Gris(12) : Color.White,
+                          new RectangleF(x - radio, y - radio - 1, radio * 2, radio * 2), StringAlignment.Center);
+        }
+
+        static void Varilla(Graphics g, PointF eje, float reposo, float recorrido, float whammy, float metal, float largo, float grueso, float punta)
+        {
             float giro = reposo + recorrido * whammy / 100f;
-            RectangleF arco = new RectangleF(eje.X - 88, eje.Y - 88, 176, 176);
-            using (Pen p = new Pen(Color.FromArgb(46, 0, 0, 0), 6)) { p.StartCap = p.EndCap = LineCap.Round; g.DrawArc(p, arco, reposo, recorrido); }
             if (whammy > 1)
-            {
-                using (Pen p = new Pen(Tema.Marca, 6)) { p.StartCap = p.EndCap = LineCap.Round; g.DrawArc(p, arco, reposo, giro - reposo); }
-                for (int k = 1; k <= 3; k++) // estela
-                    Linea(g, eje, Polar(eje, giro - (giro - reposo) * k / 4f, 80), Color.FromArgb(70 - k * 18, Tema.Marca), 6);
-            }
-            Tema.Redonda(g, new RectangleF(121, 298, 40, 21), 7, Negro);
-            PointF codo = Polar(eje, giro, 58), punta = Polar(eje, giro, 82);
-            Linea(g, new PointF(eje.X + 3, eje.Y + 5), new PointF(punta.X + 3, punta.Y + 5), Color.FromArgb(80, 0, 0, 0), 8);
-            Linea(g, eje, codo, Color.FromArgb(124, 126, 138), 7.5f);
-            Linea(g, new PointF(eje.X, eje.Y - 1.5f), new PointF(codo.X, codo.Y - 1.5f), Color.FromArgb(232, 234, 242), 2.5f);
-            Linea(g, codo, punta, Negro, 12);
-            Tema.Circulo(g, punta.X, punta.Y, 4, whammy > 1 ? Tema.RojoClaro : Plata);
-            Tema.Circulo(g, eje.X, eje.Y, 7.5f, Plata);
-            Tema.Circulo(g, eje.X, eje.Y, 3, Negro);
-
-            g.Restore(antes);
+                using (Pen p = new Pen(Tema.Marca, 9))
+                {
+                    p.StartCap = p.EndCap = LineCap.Round;
+                    float r = largo + 20;
+                    g.DrawArc(p, new RectangleF(eje.X - r, eje.Y - r, r * 2, r * 2), reposo, giro - reposo);
+                }
+            PointF codo = Polar(eje, giro, metal), fin = Polar(eje, giro, largo);
+            Linea(g, new PointF(eje.X + 6, eje.Y + 14), new PointF(fin.X + 6, fin.Y + 14), Color.FromArgb(60, 0, 0, 0), grueso + 3);
+            Linea(g, eje, codo, Gris(80), grueso + 2);
+            Linea(g, eje, codo, Gris(188), grueso - 2);
+            Linea(g, new PointF(eje.X, eje.Y - 2), new PointF(codo.X, codo.Y - 2), Color.White, 2.5f);
+            Linea(g, codo, fin, Gris(14), punta);
+            Linea(g, new PointF(codo.X, codo.Y - punta * 0.24f), new PointF(fin.X, fin.Y - punta * 0.24f), Color.FromArgb(70, 255, 255, 255), 3);
+            Esfera(g, eje.X, eje.Y, grueso, Gris(210), Gris(60));
         }
 
-        static void BotonRedondo(Graphics g, float x, float y, string signo, bool activo, Color c)
+        // =================== Guitarra de 6 trastes (Live) ===================
+        // filete crema por dentro del canto
+        static void Filete(Graphics g, GraphicsPath p, Brush fondo, Color c)
         {
-            if (activo) { Tema.Circulo(g, x, y, 19, Color.FromArgb(90, c)); Tema.Circulo(g, x, y, 15, Color.FromArgb(140, c)); }
-            Tema.Circulo(g, x, y, 11.5f, activo ? c : Color.FromArgb(48, 44, 52));
-            Tema.Aro(g, x, y, 11.5f, activo ? Color.White : Color.FromArgb(96, 92, 102), 1.5f);
-            Tema.Escribir(g, signo, 17, true, activo ? Negro : Color.White, new RectangleF(x - 14, y - 15, 28, 28), StringAlignment.Center);
-        }
-
-        // ================== Batería de Guitar Hero World Tour ==================
-        static void Tubo(Graphics g, float x1, float y1, float x2, float y2, float grosor)
-        {
-            Linea(g, new PointF(x1, y1), new PointF(x2, y2), Color.FromArgb(46, 43, 50), grosor);
-            Linea(g, new PointF(x1 - grosor * 0.2f, y1 - 1), new PointF(x2 - grosor * 0.2f, y2 - 1), Color.FromArgb(94, 90, 102), grosor * 0.18f);
-        }
-
-        static void Elipse(Graphics g, float x, float y, float rx, float ry, Color c)
-        {
-            using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x - rx, y - ry, rx * 2, ry * 2);
-        }
-
-        static void AroElipse(Graphics g, float x, float y, float rx, float ry, Color c, float grosor)
-        {
-            using (Pen p = new Pen(c, grosor)) g.DrawEllipse(p, x - rx, y - ry, rx * 2, ry * 2);
-        }
-
-        // parche: disco negro de malla con el aro de color
-        static void Parche(Graphics g, float x, float y, Color c, bool golpe, string etiqueta)
-        {
-            const float rx = 104, ry = 50;
-            if (golpe)
-                for (int k = 4; k >= 1; k--) Elipse(g, x, y + 8, rx + k * 8, ry + k * 7, Color.FromArgb(32, c));
-            float baja = golpe ? 4 : 0;
-            Elipse(g, x + 6, y + 23, rx, ry, Color.FromArgb(120, 0, 0, 0));
-            Elipse(g, x, y + 15, rx, ry, Negro);
-            using (SolidBrush b = new SolidBrush(Negro)) g.FillRectangle(b, x - rx, y + baja, rx * 2, 15 - baja);
-            y += baja;
-            Elipse(g, x, y, rx, ry, golpe ? c : Mezcla(Negro, c, 0.72f));
-            Elipse(g, x, y - 1, rx - 11, ry - 8, golpe ? Mezcla(c, Color.White, 0.35f) : Color.FromArgb(34, 31, 37));
-            if (!golpe)
-            {
-                AroElipse(g, x, y - 1, rx - 30, ry - 20, Color.FromArgb(50, 46, 55), 1.5f);
-                Elipse(g, x - 26, y - 15, 34, 10, Color.FromArgb(16, 255, 255, 255));
-            }
-            AroElipse(g, x, y, rx, ry, golpe ? Color.White : Color.FromArgb(120, c), 1.5f);
-            Tema.Titulo(g, etiqueta, 19, golpe ? Negro : Color.White, new RectangleF(x - rx, y - 16, rx * 2, 30), StringAlignment.Center, 0);
-        }
-
-        // platillo: negro acanalado con la perilla de color; se bambolea al golpearlo
-        static void Platillo(Graphics g, float x, float y, Color c, bool golpe, string etiqueta, float lado)
-        {
-            const float rx = 102, ry = 33;
             GraphicsState antes = g.Save();
-            g.TranslateTransform(x, y);
-            g.RotateTransform(lado * 2 + (lado < 0 ? GiroAmarillo : GiroNaranja) + (golpe ? lado * 5 : 0));
-            if (golpe)
-                for (int k = 4; k >= 1; k--) Elipse(g, 0, 0, rx + k * 9, ry + k * 6, Color.FromArgb(32, c));
-            Elipse(g, 0, 7, rx, ry, Negro);
-            Elipse(g, 0, 0, rx, ry, golpe ? c : Color.FromArgb(36, 33, 40));
-            for (float f = 0.82f; f > 0.3f; f -= 0.17f)
-                AroElipse(g, 0, 0, rx * f, ry * f, Color.FromArgb(golpe ? 120 : 60, Color.White), 1);
-            AroElipse(g, 0, 0, rx, ry, golpe ? Color.White : c, 2.5f);
-            Elipse(g, 0, -5, 20, 9, Mezcla(Negro, c, 0.55f));
-            Elipse(g, 0, -9, 13, 7, c);
-            Tema.Titulo(g, etiqueta, 15, golpe ? Negro : Color.White, new RectangleF(-rx, 5, rx * 2, 24), StringAlignment.Center, 0);
+            g.SetClip(p, CombineMode.Intersect);
+            Filo(g, p, c, 24);
+            using (Pen pen = new Pen(fondo, 16)) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, p); }
             g.Restore(antes);
         }
 
-        // balanceo extra de los platillos tras un golpe, en grados
-        public static float GiroAmarillo, GiroNaranja;
-
-        // etiquetas: verde, rojo, amarillo, azul, naranja, pedal
-        public static void Bateria(Graphics g, Estado e, string[] etiquetas, int jugador)
+        static void Perilla(Graphics g, float x, float y, float radio)
         {
-            // soporte
-            Elipse(g, 520, 424, 250, 12, Color.FromArgb(110, 0, 0, 0));
-            Tubo(g, 486, 318, 404, 422, 17);
-            Tubo(g, 554, 318, 636, 422, 17);
-            Tubo(g, 380, 422, 440, 422, 12);
-            Tubo(g, 600, 422, 660, 422, 12);
-            Tubo(g, 296, 322, 744, 322, 15);
-            Tubo(g, 405, 322, 338, 156, 10);
-            Tubo(g, 635, 322, 702, 156, 10);
+            Tema.Circulo(g, x, y, radio, Gris(74));
+            Esfera(g, x, y, radio - 2, Gris(116), Gris(14));
+        }
 
-            Platillo(g, 336, 148, Tema.Trastes[2], e.Brilla(2, e.Amarillo), etiquetas[2], -1);
-            Platillo(g, 704, 148, Tema.Trastes[4], e.Brilla(4, e.Naranja), etiquetas[4], 1);
-            Parche(g, 292, 286, Tema.Trastes[1], e.Brilla(1, e.Rojo), etiquetas[1]);
-            Parche(g, 748, 286, Tema.Trastes[0], e.Brilla(0, e.Verde), etiquetas[0]);
-            Parche(g, 520, 232, Tema.Trastes[3], e.Brilla(3, e.Azul), etiquetas[3]);
+        static void Live(Graphics g, Estado e, float whammy, bool estrella)
+        {
+            Color orilla = Color.FromArgb(104, 108, 118);
+            foreach (PointF c in Puntos(53, 242, 781, 72, 676, 414)) Perilla(g, c.X, c.Y, 15); // sujetadores
 
-            // módulo central: control con luces, joystick y + / −
-            Tema.Forma(g, Tema.Cortada(new RectangleF(432, 314, 176, 70), 16), Negro, 6);
-            Tema.Redonda(g, new RectangleF(468, 322, 104, 22), 5, Color.FromArgb(230, 231, 236));
-            for (int i = 0; i < 4; i++)
-                Tema.Circulo(g, 490 + i * 20, 333, 4, e.Conectado && i == jugador ? Jugador : Color.FromArgb(150, 152, 160));
-            BotonRedondo(g, 460, 364, "−", e.Menos, Tema.Cian);
-            BotonRedondo(g, 580, 364, "+", e.Mas, Color.White);
-            Tema.Circulo(g, 520, 364, 15, Negro2);
-            Tema.Circulo(g, 520 + (e.StickX - 32) * 7 / 32f, 364 - (e.StickY - 32) * 7 / 32f, 8, Plata);
+            // mástil de madera
+            using (GraphicsPath mastil = new GraphicsPath())
+            {
+                mastil.AddPolygon(Puntos(600, 196, 1312, 208, 1312, 281, 600, 291));
+                Sombra(g, mastil, 5, 16);
+                Pieza(g, mastil, Color.FromArgb(158, 102, 72), Color.FromArgb(92, 52, 36));
+                Filo(g, mastil, Color.FromArgb(200, 190, 176), 3);
+            }
+            foreach (float x in new float[] { 735, 790, 842, 894, 940, 985, 1030, 1076, 1118 })
+            {
+                Linea(g, new PointF(x, 200), new PointF(x, 288), Gris(150), 4.5f);
+                Linea(g, new PointF(x - 1, 200), new PointF(x - 1, 288), Gris(232), 1.5f);
+            }
+            foreach (PointF c in Puntos(763, 243, 868, 243, 962, 221, 962, 267, 1053, 243))
+                Esfera(g, c.X, c.Y, 7, Color.White, Gris(180));
 
-            // pedal del bombo
-            bool pedal = e.Brilla(5, e.Pedal);
-            Color morado = Color.FromArgb(176, 96, 255);
-            if (pedal) Elipse(g, 882, 400, 82, 40, Color.FromArgb(70, morado));
-            Tema.Forma(g, Tema.Para(new RectangleF(826, 408, 122, 16), 12), Negro2, 4);
-            float alto = pedal ? 404 : 386;
-            using (SolidBrush b = new SolidBrush(pedal ? morado : Color.FromArgb(52, 48, 58)))
-                g.FillPolygon(b, new PointF[] { new PointF(840, 410), new PointF(930, alto), new PointF(946, alto + 8), new PointF(856, 420) });
-            using (Pen p = new Pen(morado, 2))
-                g.DrawLine(p, 930, alto, 946, alto + 8);
-            Tema.Titulo(g, "Pedal " + etiquetas[5], 13, pedal ? morado : Tema.Gris, new RectangleF(812, 350, 160, 22), StringAlignment.Center, 2);
+            // clavijero
+            using (GraphicsPath pala = new GraphicsPath())
+            using (SolidBrush fondo = new SolidBrush(Color.FromArgb(13, 13, 15)))
+            {
+                pala.AddPolygon(PalaLive);
+                Sombra(g, pala, 6, 18);
+                g.FillPath(fondo, pala);
+                Filete(g, pala, fondo, Crema);
+                Filo(g, pala, orilla, 2.5f);
+            }
+            foreach (PointF c in Puntos(1380, 206, 1443, 218, 1507, 223, 1390, 278, 1457, 273, 1522, 278)) Perilla(g, c.X, c.Y, 12);
+            using (GraphicsPath pua = new GraphicsPath())
+            {
+                pua.AddClosedCurve(Puntos(1331, 232, 1362, 230, 1370, 240, 1352, 262, 1331, 244), 0.35f);
+                Pieza(g, pua, Color.White, Gris(196));
+            }
+
+            // caja negra brillante
+            using (GraphicsPath cuerpo = Cuerpo(true))
+            using (SolidBrush fondo = new SolidBrush(Color.FromArgb(13, 13, 15)))
+            {
+                Sombra(g, cuerpo, 8, 22);
+                if (estrella) Resplandor(g, cuerpo);
+                g.FillPath(fondo, cuerpo);
+                GraphicsState antes = g.Save();
+                g.SetClip(cuerpo, CombineMode.Intersect);
+                using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0, -10, 820, 190), Color.FromArgb(74, 255, 255, 255), Color.FromArgb(14, 255, 255, 255), 90f))
+                    g.FillPolygon(b, Puntos(40, -10, 800, -10, 800, 40, 60, 170));
+                g.Restore(antes);
+                Filete(g, cuerpo, fondo, estrella ? Tema.Cian : Crema);
+                Filo(g, cuerpo, orilla, 2.5f);
+            }
+
+            // línea decorativa
+            using (Pen p = new Pen(Crema, 3.5f))
+            {
+                p.LineJoin = LineJoin.Round;
+                g.DrawLines(p, Puntos(357, 290, 357, 385, 364, 394, 377, 393, 541, 319, 557, 297));
+            }
+
+            // marco dorado del rasgueo
+            Color oroClaro = Mezcla(Oro, Color.White, 0.35f), oroOscuro = Mezcla(Oro, Color.Black, 0.3f);
+            bool movida = e.Arriba || e.Abajo;
+            if (movida) Tema.Redonda(g, new RectangleF(266, 182, 344, 122), 30, Color.FromArgb(110, Tema.Marca));
+            Placa(g, new RectangleF(280, 196, 76, 95), 8, oroClaro, oroOscuro);
+            Placa(g, new RectangleF(521, 196, 76, 95), 8, oroClaro, oroOscuro);
+            Placa(g, new RectangleF(292, 200, 268, 84), 42, oroClaro, oroOscuro);
+            Placa(g, new RectangleF(302, 209, 248, 66), 33, Gris(4), Gris(22));
+            Tema.Contorno(g, new RectangleF(316, 221, 220, 42), 21, Oro, 3.5f);
+            float dy = e.Arriba ? -9 : e.Abajo ? 9 : 0;
+            Placa(g, new RectangleF(336, 231 + dy, 184, 21), 6, movida ? Color.White : Gris(128), movida ? Gris(190) : Gris(52));
+
+            // Hero Power (el botón dorado vertical)
+            if (estrella) Tema.Redonda(g, new RectangleF(188, 136, 80, 214), 40, Color.FromArgb(110, Tema.Cian));
+            Placa(g, new RectangleF(204, 152, 49, 183), 22, oroClaro, oroOscuro);
+            Perilla(g, 229, 171, 13);
+            Perilla(g, 229, 316, 13);
+            Placa(g, new RectangleF(214, 190, 30, 108), 6, estrella ? Color.White : Gris(40), estrella ? Tema.Cian : Gris(10));
+            using (SolidBrush b = new SolidBrush(estrella ? Gris(20) : Crema))
+                g.FillPolygon(b, Puntos(233, 214, 221, 248, 229, 248, 224, 276, 238, 238, 230, 238));
+
+            // botones redondos: pausa y cruceta
+            BotonOro(g, 232, 428, e.Mas);
+            Tema.Aro(g, 232, 428, 9, e.Mas ? Gris(10) : Color.White, 4);
+            BotonOro(g, 314, 416, false);
+            float jx = 314 + (e.StickX - 32) * 9 / 32f, jy = 416 - (e.StickY - 32) * 9 / 32f;
+            using (SolidBrush b = new SolidBrush(Color.White)) g.FillPolygon(b, Puntos(jx, jy - 13, jx + 13, jy, jx, jy + 13, jx - 13, jy));
+            Tema.Circulo(g, jx, jy, 4, Gris(14));
+
+            // whammy
+            Placa(g, new RectangleF(121, 336, 68, 43), 10, Gris(52), Gris(8));
+            Varilla(g, new PointF(160, 354), -3, 11, whammy, 198, 284, 8, 19);
+
+            // trastes: tres columnas, arriba los negros y abajo los blancos
+            bool[] activos = { e.Verde, e.Rojo, e.Amarillo, e.Azul, e.Naranja, e.Pedal };
+            for (int i = 0; i < 6; i++)
+            {
+                PointF c = CentroTraste(true, i);
+                bool negro = i < 3;
+                RectangleF r = new RectangleF(c.X - 23, c.Y - 19, 46, 38);
+                using (GraphicsPath p = Tema.Redondo(r, 9))
+                {
+                    if (activos[i]) Aura(g, p, Tema.Marca);
+                    else Sombra(g, p, 1, 5);
+                    Pieza(g, p, activos[i] ? Tema.RojoClaro : negro ? Gris(76) : Color.White,
+                                activos[i] ? Tema.Marca : negro ? Gris(10) : Gris(176));
+                    Filo(g, p, activos[i] ? Color.White : negro ? Gris(150) : Gris(110), activos[i] ? 4.5f : 2);
+                }
+                for (int k = -1; k <= 1; k++) // relieve para distinguirlos al tacto, como los reales
+                    Tema.Circulo(g, c.X + k * 10, c.Y + (negro ? -5 : 5), 2.5f, Color.FromArgb(120, negro ? Color.White : Color.Black));
+            }
+        }
+
+        static void BotonOro(Graphics g, float x, float y, bool activo)
+        {
+            if (activo) Tema.Circulo(g, x, y, 42, Color.FromArgb(110, Color.White));
+            Tema.Circulo(g, x + 2, y + 4, 25, Color.FromArgb(110, 0, 0, 0));
+            Esfera(g, x, y, 25, Mezcla(Oro, Color.White, 0.5f), Mezcla(Oro, Color.Black, 0.35f));
+            Esfera(g, x, y, 19, activo ? Color.White : Gris(60), activo ? Gris(190) : Gris(8));
+        }
+
+        // ============================= Batería ==============================
+        // vista desde arriba, como un mapa: dos platillos arriba, tres tambores abajo y el pedal
+        static readonly PointF[] Piezas = Puntos(888, 446, 360, 446, 482, 306, 624, 430, 766, 306, 624, 579);
+        static readonly Color Morado = Color.FromArgb(160, 92, 232);
+
+        public static string NombrePieza(int i)
+        {
+            return i == 0 ? L.T("Verde", "Green") : i == 1 ? L.T("Rojo", "Red") : i == 2 ? L.T("Amarillo", "Yellow")
+                 : i == 3 ? L.T("Azul", "Blue") : i == 4 ? L.T("Naranja", "Orange") : L.T("Pedal", "Kick");
+        }
+
+        public static PointF CentroPieza(int i) { return Piezas[i]; }
+        public static float RadioPieza(int i) { return i == 2 || i == 4 ? 72 : i == 5 ? 90 : 84; }
+        public static Color ColorPieza(int i) { return i < 5 ? Tema.Trastes[i] : Morado; }
+
+        // etiquetas: verde, rojo, amarillo, azul, naranja, pedal; notas: destello de cada golpe o -1
+        public static void Bateria(Graphics g, Estado e, string[] etiquetas, float[] notas)
+        {
+            bool[] golpes =
+            {
+                e.Brilla(0, e.Verde), e.Brilla(1, e.Rojo), e.Brilla(2, e.Amarillo),
+                e.Brilla(3, e.Azul), e.Brilla(4, e.Naranja), e.Brilla(5, e.Pedal)
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                PointF c = Piezas[i];
+                bool platillo = i == 2 || i == 4, si = golpes[i];
+                float r = RadioPieza(i);
+                float bote = notas != null && notas[i] >= 0 ? (float)Math.Sin(Math.Min(1, notas[i] * 2.2f) * Math.PI) * 0.06f : 0;
+                r *= 1 - bote;
+                Color color = Tema.Trastes[i];
+                if (si) Tema.Circulo(g, c.X, c.Y, r + 14, Color.FromArgb(70, color));
+                Tema.Circulo(g, c.X, c.Y + 7, r + 2, Color.FromArgb(110, 0, 0, 0));
+                if (platillo)
+                {
+                    Esfera(g, c.X, c.Y, r, Mezcla(color, Color.White, si ? 0.75f : 0.3f), Mezcla(color, Color.Black, si ? 0 : 0.34f));
+                    for (float f = 0.86f; f > 0.5f; f -= 0.12f) Tema.Aro(g, c.X, c.Y, r * f, Color.FromArgb(40, 0, 0, 0), 1.2f);
+                    Tema.Aro(g, c.X, c.Y, r, Mezcla(color, Color.White, 0.55f), 2);
+                }
+                else
+                {
+                    Esfera(g, c.X, c.Y, r, Gris(228), Gris(104));
+                    Tema.Circulo(g, c.X, c.Y, r - 6, si ? Mezcla(color, Color.White, 0.25f) : color);
+                    Esfera(g, c.X, c.Y, r - 18, si ? Color.White : Gris(60), si ? color : Gris(18));
+                }
+                Tecla(g, etiquetas[i], c.X, c.Y - 12);
+            }
+
+            // pedal del bombo: una barra ancha abajo, como en la pantalla del juego
+            bool pedal = golpes[5];
+            RectangleF barra = new RectangleF(Piezas[5].X - 190, Piezas[5].Y - 26 + (pedal ? 4 : 0), 380, 52);
+            if (pedal) Tema.Redonda(g, RectangleF.Inflate(barra, 12, 12), 36, Color.FromArgb(80, Morado));
+            Tema.Redonda(g, new RectangleF(barra.X, barra.Y + 7, barra.Width, barra.Height), 26, Color.FromArgb(110, 0, 0, 0));
+            Placa(g, barra, 26, Mezcla(Morado, Color.White, pedal ? 0.65f : 0.2f), Mezcla(Morado, Color.Black, pedal ? 0 : 0.4f));
+            Tema.Contorno(g, barra, 26, Mezcla(Morado, Color.White, 0.55f), 2);
+            Iconos.Dibujar(g, "Pedal", barra.X + (etiquetas[5].Length > 0 ? 130 : 190), barra.Y + 26, 34, pedal ? Gris(14) : Color.White);
+            Tecla(g, etiquetas[5], barra.X + 244, barra.Y + 14);
+
+            // joystick del control, para los menús: la perilla se mueve con el real
+            float jx = (e.StickX - 32) / 32f, jy = (32 - e.StickY) / 32f;
+            bool movido = Math.Abs(jx) >= 0.5f || Math.Abs(jy) >= 0.5f;
+            Tema.Circulo(g, 624, 270, 36, Tema.Control);
+            Tema.Aro(g, 624, 270, 36, movido ? Color.White : Tema.Linea, 1.5f);
+            Tema.Circulo(g, 624 + jx * 19, 270 + jy * 19, 16, movido ? Tema.Cian : Tema.Gris);
+
+            Extra(g, 316, 579, "−", "Estrella", e.Menos, Tema.Cian);
+            Extra(g, 932, 579, "+", "Pausa", e.Mas, Color.White);
+        }
+
+        static void Tecla(Graphics g, string s, float x, float y)
+        {
+            if (s.Length == 0) return;
+            float w = Math.Max(30, 14 + s.Length * 9);
+            Tema.Redonda(g, new RectangleF(x - w / 2, y, w, 24), 6, Color.FromArgb(225, 11, 9, 10));
+            Tema.Titulo(g, s, 13, Color.White, new RectangleF(x - 50, y, 100, 23), StringAlignment.Center);
+        }
+
+        static void Extra(Graphics g, float x, float y, string boton, string icono, bool activo, Color c)
+        {
+            RectangleF r = new RectangleF(x - 46, y - 18, 92, 36);
+            Tema.Redonda(g, r, 18, activo ? c : Tema.Control);
+            Tema.Contorno(g, r, 18, activo ? Color.White : Tema.Linea, 1);
+            Color tinta = activo ? Gris(14) : Tema.Gris;
+            Tema.Titulo(g, boton, 22, tinta, new RectangleF(x - 38, y - 19, 36, 36), StringAlignment.Center);
+            Iconos.Dibujar(g, icono, x + 16, y, 22, tinta);
         }
     }
 }

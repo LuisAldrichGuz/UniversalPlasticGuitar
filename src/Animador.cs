@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace WiiGuitarLAGG
+namespace UniversalPlasticGuitar
 {
     // Animaciones sencillas: valores que se acercan a su meta y pulsos que duran un momento.
     // Se respeta el ajuste de Windows para quitar animaciones.

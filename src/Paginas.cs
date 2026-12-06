@@ -3,327 +3,386 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
-namespace WiiGuitarLAGG
+namespace UniversalPlasticGuitar
 {
-    // Contenido de cada pestaña (zona útil: de y = 92 a 746)
+    // Secciones Instrumentos, Teclas, Ajustes y Drivers. Zona útil: x de 232 a 1016, y de 84 a 740
     partial class Ventana
     {
-        // ====================================================== Tocar ======
+        string avisoViGEm, avisoMapeador;      // lo último que pasó al instalar cada driver
+
+        void Abrir(string direccion)
+        {
+            try { Process.Start(direccion); }
+            catch (Exception ex) { Log(L.T("No pude abrir el navegador: ", "Could not open the browser: ") + ex.Message + " " + direccion); }
+        }
+
+        // ================================================ Instrumentos ======
         void PaginaTocar(Graphics g)
         {
-            Estado e = De(elegido) ?? Vacio;
-            for (int i = 0; i < Gestor.Maximo; i++) PestanaJugador(g, i, new RectangleF(20 + i * 251, 92, 247, 54));
+            if (ampliado && De(elegido) != null) Grande(g); else Cuatro(g);
+        }
 
-            RectangleF tarjeta = new RectangleF(20, 160, 1000, 484);
+        // un jugador a toda la sección
+        void Grande(Graphics g)
+        {
+            for (int i = 0; i < Gestor.Maximo; i++) PestanaJugador(g, i, new RectangleF(232 + i * 198, 84, 190, 62));
+
+            RectangleF tarjeta = new RectangleF(232, 160, 784, 580);
             Tarjeta(g, tarjeta, null);
+            Estado e = De(elegido);
             bool conTeclado = !config.Xbox && elegido == 0;
-            bool libre = e.Tipo != Instrumento.Guitarra && e.Tipo != Instrumento.Bateria;
-            bool bateria = e.Tipo == Instrumento.Bateria || (libre && verBateria[elegido]);
-            Instrumentos(g, e, tarjeta, conTeclado, bateria);
+            bool bateria = e.Tipo == Instrumento.Bateria;
+            Dispositivo actual = Elegido();
+            bool directo = actual != null && !actual.EnviaAlJuego; // lo lee el juego, la app solo lo muestra
+            Instrumentos(g, e, tarjeta, conTeclado, directo);
 
-            Tema.Titulo(g, "Jugador " + (elegido + 1), 19, Color.White, new RectangleF(44, 174, 260, 28), StringAlignment.Near, 2);
-            Tema.Escribir(g, conTeclado ? "teclado" : "mando virtual", 14, false, Tema.Tenue, new RectangleF(45, 202, 200, 20), StringAlignment.Near);
-            if (libre)
-            {
-                // sin instrumento conectado se puede elegir cuál ver; al conectar uno cambia solo
-                Segmentos(g, new RectangleF(400, 178, 240, 36), new string[] { "Guitarra", "Batería" }, 14, bateria ? 1 : 0,
-                          delegate(int n) { verBateria[elegido] = n == 1; });
-            }
+            Ficha(g, new RectangleF(252, 174, 40, 40), elegido, Tema.Marca, Color.White);
+            Iconos.Dibujar(g, IconoDe(e), 320, 194, 34, Tema.Texto);
+            Ayuda(new RectangleF(300, 174, 40, 40), Nombre(e));
+            string salida = directo ? IconoOrigen(e.Origen) : conTeclado ? "Teclado" : "Mando";
+            Iconos.Dibujar(g, "Siguiente", 354, 194, 20, Tema.Tenue);
+            Iconos.Dibujar(g, salida, 388, 194, 30, Tema.Gris);
+            Ayuda(new RectangleF(368, 174, 40, 40), directo ? L.T("El juego lo lee directo por ", "The game reads it directly over ") + e.Origen
+                  : conTeclado ? L.T("Escribe como teclado", "Types as a keyboard") : L.T("Mando virtual", "Virtual gamepad"));
+            BotonIcono(g, new RectangleF(940, 176, 56, 38), "Cuadricula", null, L.T("Ver los 4", "All 4 players"), false, false,
+                       delegate { ampliado = false; anim.Disparar("pagina"); });
 
             if (!bateria)
             {
                 bool estrella = e.Menos || e.Inclinada;
-                Tema.Titulo(g, "Whammy", 14, whammyVisto > 1 ? Tema.RojoClaro : Tema.Tenue, new RectangleF(612, 606, 130, 22), StringAlignment.Near, 0);
-                for (int k = 0; k < 20; k++)
-                    Tema.Forma(g, Tema.Para(new RectangleF(730 + k * 13.5f, 608, 15, 18), 5),
-                               whammyVisto > k * 5 + 1 ? Tema.Marca : Tema.Control, 0);
+                Iconos.Dibujar(g, "Whammy", 264, 660, 24, whammyVisto > 1 ? Tema.Texto : Tema.Tenue);
+                Ayuda(new RectangleF(250, 648, 30, 24), "Whammy");
+                Medidor(g, 286, 657, 238, whammyVisto / 100f, Tema.Marca);
+                Tema.Escribir(g, (int)whammyVisto + "%", 13, false, Tema.Tenue, new RectangleF(530, 650, 50, 20), StringAlignment.Near);
+                int grados = e.Angulo;
+                Iconos.Dibujar(g, "Angulo", 656, 660, 24, Math.Abs(grados) > 5 ? Tema.Texto : Tema.Tenue);
+                Ayuda(new RectangleF(642, 648, 30, 24), L.T("Inclinación", "Tilt"));
+                Medidor(g, 678, 657, 256, Math.Max(0, Math.Min(90, grados)) / 90f, estrella ? Tema.Cian : Tema.Marca);
+                Tema.Escribir(g, grados + "°", 13, false, Tema.Tenue, new RectangleF(940, 650, 56, 20), StringAlignment.Near);
                 float aviso = anim.Hacia("estrella", estrella ? 1 : 0, 14);
                 if (aviso > 0.02f)
                 {
-                    float late = estrella && anim.Activo ? 3 * (float)Math.Abs(Math.Sin(anim.Segundos * 6)) : 0;
-                    RectangleF r = RectangleF.Inflate(new RectangleF(790, 140 + 38 * aviso, 206, 34), late, late * 0.5f);
-                    Tema.Forma(g, Tema.Para(r, 9), Color.FromArgb((int)(255 * aviso), Tema.Cian), 4);
-                    Tema.Titulo(g, "Star Power", 17, Color.FromArgb((int)(255 * aviso), Tema.Fondo), r, StringAlignment.Center, 0);
+                    RectangleF r = new RectangleF(548, 172 + 8 * aviso, 152, 32);
+                    Tema.Redonda(g, r, 16, Color.FromArgb((int)(235 * aviso), Tema.Cian));
+                    IconoTexto(g, r, "Estrella", "Star Power", 13, 20, Color.FromArgb((int)(255 * aviso), Tema.Fondo));
                 }
             }
 
             // acciones del jugador elegido
-            Tarjeta(g, new RectangleF(20, 660, 1000, 84), null);
-            if (De(elegido) == null)
+            using (Pen p = new Pen(Tema.Linea, 1)) g.DrawLine(p, 252, 678, 996, 678);
+            BotonIcono(g, new RectangleF(252, 689, 150, 38), "Probar", L.T("Probar", "Test"), L.T("Probar los botones", "Test the buttons"), true, false,
+                       delegate { IrA(Probar); });
+            if (e.Origen == "Wii")
             {
-                Tema.Escribir(g, "No hay control en este puesto.", 16, false, Tema.Gris, new RectangleF(44, 660, 500, 84), StringAlignment.Near);
-                Boton(g, new RectangleF(736, 678, 264, 48), enlazando ? "Buscando" : "Enlazar control", 17, true, enlazando, Enlazar);
+                BotonIcono(g, new RectangleF(414, 689, 60, 38), "Vibrar", null, L.T("Vibrar", "Rumble"), false, false, delegate { ConJugador(elegido, d => d.Vibrar()); });
+                BotonIcono(g, new RectangleF(482, 689, 60, 38), "Calibrar", null, L.T("Calibrar", "Calibrate"), false, false, delegate { ConJugador(elegido, d => d.Calibrar()); });
+                BotonIcono(g, new RectangleF(550, 689, 60, 38), "Apagar", null, L.T("Apagar este control", "Turn this remote off"), false, false, delegate { ConJugador(elegido, d => d.Apagar()); });
             }
             else
             {
-                Boton(g, new RectangleF(42, 680, 128, 44), "Vibrar", 15, false, false, delegate { ConJugador(elegido, d => d.Vibrar()); });
-                Boton(g, new RectangleF(180, 680, 128, 44), "Calibrar", 15, false, false, delegate { ConJugador(elegido, d => d.Calibrar()); });
-                Boton(g, new RectangleF(318, 680, 128, 44), "Apagar", 15, false, false, delegate { ConJugador(elegido, d => d.Apagar()); });
-                Tema.Escribir(g, "Mover a", 15, false, Tema.Gris, new RectangleF(678, 680, 90, 44), StringAlignment.Near);
-                Segmentos(g, new RectangleF(766, 684, 228, 36), new string[] { "J1", "J2", "J3", "J4" }, 16, elegido,
-                          delegate(int n) { PonerJugador(n + 1); });
+                Iconos.Dibujar(g, IconoOrigen(e.Origen), 430, 708, 26, Tema.Tenue);
+                Ayuda(new RectangleF(414, 689, 34, 38), L.T("Conectado por ", "Connected over ") + e.Origen);
             }
+            Iconos.Dibujar(g, "Mover", 766, 708, 24, Tema.Tenue);
+            Ayuda(new RectangleF(750, 692, 32, 32), L.T("Mover a otro jugador", "Move to another player"));
+            Segmentos(g, new RectangleF(793, 692, 200, 32), new string[] { "1", "2", "3", "4" }, 14, elegido,
+                      delegate(int n) { PonerJugador(n + 1); });
         }
 
-        // pestaña de un jugador
+        static void Medidor(Graphics g, float x, float y, float ancho, float lleno, Color c)
+        {
+            Tema.Redonda(g, new RectangleF(x, y, ancho, 6), 3, Tema.Control);
+            if (lleno > 0.02f) Tema.Redonda(g, new RectangleF(x, y, ancho * Math.Min(1, lleno), 6), 3, c);
+        }
+
         void PestanaJugador(Graphics g, int i, RectangleF r)
         {
             Estado e = De(i);
             bool activa = i == elegido;
             float a = anim.Hacia("pestana" + i, activa ? 1 : 0, 14);
-            float h = anim.Hacia("sobre" + Clave(r), Encima(r) ? 1 : 0, 16);
-            Color fondo = Tema.Mezcla(Tema.Mezcla(Tema.Panel, Tema.RojoOscuro, h), Tema.Marca, a);
-            Tema.Forma(g, Tema.Para(r, 11), fondo, 3 + 2 * a);
+            float h = Sobre(r);
+            Tema.Redonda(g, r, 10, Tema.Mezcla(Tema.Panel, Tema.Control, h));
+            Tema.Contorno(g, r, 10, Tema.Mezcla(Tema.Linea, Tema.Marca, a), 1 + a);
             float conecta = anim.Pulso("conecta" + i, 0.7f);
-            if (conecta >= 0) Tema.Forma(g, Tema.Para(r, 11), Color.FromArgb((int)(220 * (1 - conecta)), 255, 255, 255), 0);
+            if (conecta >= 0) Tema.Redonda(g, r, 10, Color.FromArgb((int)(120 * (1 - conecta)), Tema.Marca));
 
-            Color letra = e == null && !activa ? Tema.Tenue : Color.White;
-            Tema.Titulo(g, "J" + (i + 1), 24, letra, new RectangleF(r.X + 14, r.Y + 11, 56, 32), StringAlignment.Near, 2);
-            Tema.Escribir(g, Nombre(e), 14, e != null, letra, new RectangleF(r.X + 74, r.Y + 6, r.Width - 84, 22), StringAlignment.Near);
-            if (e != null) Pila(g, r.X + 78, r.Y + 34, e.Bateria, activa, conecta >= 0 ? Animador.Suave(conecta) : 1);
-            else Tema.Escribir(g, "sin control", 12, false, letra, new RectangleF(r.X + 74, r.Y + 28, r.Width - 84, 20), StringAlignment.Near);
-            Destello(g, r);
+            Ficha(g, new RectangleF(r.X + 12, r.Y + 15, 32, 32), i, Tema.Mezcla(Tema.Control, Tema.Marca, a), e == null && !activa ? Tema.Tenue : Color.White);
+            if (e != null)
+            {
+                Iconos.Dibujar(g, IconoDe(e), r.X + 68, r.Y + 31, 30, e.Tipo == Instrumento.Ninguno ? Tema.Tenue : Tema.Texto);
+                Pila(g, r.X + 91, r.Y + 27, e.Bateria, e.Origen);
+            }
+            else Iconos.Dibujar(g, pagina == Tocar ? "Mas" : "Enchufe", r.X + 68, r.Y + 31, 26, Tema.Tenue);
+            Destello(g, r, 10);
+            Ayuda(r, e != null ? Nombre(e) + " · " + e.Origen : pagina == Tocar ? L.T("Agregar", "Add") : L.T("Sin conectar", "Not connected"));
             int n = i;
-            Agregar(r, delegate { elegido = n; });
+            Agregar(r, delegate { if (pagina == Tocar && De(n) == null) AgregarEn(n); else elegido = n; });
+        }
+
+        // lo que se ve escrito sobre cada pieza de la batería
+        string[] Etiquetas(Estado e, bool conTeclado, bool directo)
+        {
+            string[] botonesXbox = !config.Estandar ? new string[] { "LT", "LB", "RB", "RT", "A", "X" }
+                                                    : new string[] { "A", "B", "Y", "X", "RB", "LB" };
+            if (!config.Estandar && e != null && e.Tipo == Instrumento.Bateria) { botonesXbox[4] = "X"; botonesXbox[5] = "A"; }
+            string[] etiquetas = new string[6];
+            for (int i = 0; i < 6; i++)
+                etiquetas[i] = directo ? "" : conTeclado ? Teclado.Nombre(gestor.Teclas.Tecla(i < 5 ? i : 12)) : botonesXbox[i];
+            return etiquetas;
         }
 
         // el instrumento en vivo, con sus destellos y la entrada al cambiar de jugador
-        void Instrumentos(Graphics g, Estado e, RectangleF tarjeta, bool conTeclado, bool bateria)
+        void Instrumentos(Graphics g, Estado e, RectangleF tarjeta, bool conTeclado, bool directo)
         {
-            string[] botonesXbox = !config.Estandar ? new string[] { "LT", "LB", "RB", "RT", "A", "X" }
-                : bateria ? new string[] { "A", "B", "Y", "X", "RB", "LB" }
-                : new string[] { "A", "B", "Y", "X", "LB", "-" };
-            string[] etiquetas = new string[6];
-            for (int i = 0; i < 6; i++)
-                etiquetas[i] = conTeclado ? Teclado.Nombre(gestor.Teclas.Tecla(i < 5 ? i : 12)) : botonesXbox[i];
+            bool bateria = e.Tipo == Instrumento.Bateria;
+            bool live = e.Tipo == Instrumento.GuitarraLive;
 
-            int vista = elegido * 2 + (bateria ? 1 : 0);
+            int vista = elegido * 3 + (bateria ? 2 : live ? 1 : 0);
             if (vista != vistaAntes)
             {
                 if (vistaAntes >= 0) { direccion = vista > vistaAntes ? 1 : -1; anim.Disparar("vista"); }
                 vistaAntes = vista;
             }
-            float cambio = anim.Pulso("vista", 0.45f);
+            float cambio = anim.Pulso("vista", 0.35f);
 
+            GraphicsState antes = g.Save();
+            using (GraphicsPath forma = Tema.Redondo(tarjeta, 12)) g.SetClip(forma, CombineMode.Intersect);
+            Dibujo.Foco(g, new RectangleF(tarjeta.X, tarjeta.Y + 20, tarjeta.Width, 490));
+            if (cambio >= 0) g.TranslateTransform(direccion * 90 * (1 - Animador.Suave(cambio)), 0);
+            Instrumento_(g, e, elegido, new RectangleF(246, 222, 756, 420), 624, 428, 1f, Etiquetas(e, conTeclado, directo));
+            g.Restore(antes);
+            if (cambio >= 0) // el instrumento nuevo aparece desde la tarjeta
+                Tema.Redonda(g, RectangleF.Inflate(tarjeta, -1, -1), 12, Color.FromArgb((int)(220 * (1 - Animador.Suave(cambio))), Tema.Panel));
+        }
+
+        // guitarra (inclinada como la real) o batería (centrada en x, y con el tamaño dado)
+        void Instrumento_(Graphics g, Estado e, int jugador, RectangleF area, float x, float y, float tamano, string[] etiquetas)
+        {
             float[] notas = new float[6];
-            for (int i = 0; i < 6; i++) notas[i] = anim.Pulso("nota" + i, 0.4f);
-            float rasgueo = anim.Pulso("nota6", 0.3f);
+            for (int i = 0; i < 6; i++) notas[i] = anim.Pulso("nota" + jugador + "_" + i, 0.4f);
+            float rasgueo = anim.Pulso("nota" + jugador + "_6", 0.3f);
 
-            GraphicsState antes = g.Save();
-            using (GraphicsPath forma = Tema.Cortada(tarjeta, 15)) g.SetClip(forma, CombineMode.Intersect);
-            if (cambio >= 0) g.TranslateTransform(direccion * 700 * (1 - Animador.Suave(cambio)), 0);
-            if (bateria)
+            if (e.Tipo == Instrumento.Bateria)
             {
-                g.TranslateTransform(0, 130);
-                // los platillos se balancean y se van calmando
-                Dibujo.GiroAmarillo = notas[2] >= 0 ? -(float)(Math.Sin(notas[2] * 22) * 9 * (1 - notas[2])) : 0;
-                Dibujo.GiroNaranja = notas[4] >= 0 ? (float)(Math.Sin(notas[4] * 22) * 9 * (1 - notas[4])) : 0;
-                Dibujo.Bateria(g, e, etiquetas, elegido);
+                GraphicsState antes = g.Save();
+                g.TranslateTransform(x, y);
+                g.ScaleTransform(tamano, tamano);
+                g.TranslateTransform(-624, -420);
+                Dibujo.Bateria(g, e, etiquetas, notas);
                 Efectos.Bateria(g, notas);
+                g.Restore(antes);
+                return;
             }
-            else
-            {
-                g.TranslateTransform(0, 134);
-                Dibujo.Guitarra(g, e, whammyVisto, etiquetas, elegido);
-                Efectos.Guitarra(g, notas, rasgueo);
-                if ((e.Menos || e.Inclinada) && anim.Activo) { anim.Mantener(); Efectos.StarPower(g, anim.Segundos); }
-            }
-            g.Restore(antes);
-
-            if (cambio >= 0) // franja roja que barre la tarjeta
-            {
-                GraphicsState barrido = g.Save();
-                using (GraphicsPath forma = Tema.Cortada(tarjeta, 15)) g.SetClip(forma, CombineMode.Intersect);
-                float x = direccion > 0 ? 1100 - 1340 * Animador.Suave(cambio) : -220 + 1340 * Animador.Suave(cambio);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(230 * (1 - cambio)), Tema.Marca)))
-                    g.FillPolygon(b, new PointF[]
-                    {
-                        new PointF(x + 120, tarjeta.Y), new PointF(x + 200, tarjeta.Y),
-                        new PointF(x + 80, tarjeta.Bottom), new PointF(x, tarjeta.Bottom)
-                    });
-                g.Restore(barrido);
-            }
-        }
-
-        // =================================================== Conexión ======
-        void PaginaConexion(Graphics g)
-        {
-            int conectados = 0;
-            for (int i = 0; i < Gestor.Maximo; i++) if (De(i) != null) conectados++;
-
-            Tarjeta(g, new RectangleF(20, 92, 396, 462), "Enlazar");
-            Boton(g, new RectangleF(40, 140, 356, 56), enlazando ? "Buscando" + new string('.', (int)(anim.Segundos * 3) % 4)
-                  : conectados > 0 ? "Enlazar otro" : "Enlazar control", 21, true, enlazando, Enlazar);
-            // animación de los pasos; mientras busca se queda en el del botón rojo
-            anim.Mantener();
-            float momento = !anim.Activo ? 7.6f : enlazando ? 5.8f + anim.Segundos % 3.55f : anim.Segundos;
-            Guia.Dibujar(g, new RectangleF(40, 210, 356, 267), momento);
-            Boton(g, new RectangleF(40, 494, 356, 40), "Borrar enlaces guardados", 13, false, false, BorrarEnlaces);
-
-            Tarjeta(g, new RectangleF(20, 570, 396, 174), "Controles");
-            for (int i = 0; i < Gestor.Maximo; i++)
-            {
-                Estado e = De(i);
-                float x = 40 + (i % 2) * 182, y = 614 + (i / 2) * 62;
-                RectangleF fila = new RectangleF(x, y, 174, 54);
-                Tema.Forma(g, Tema.Para(fila, 9), Tema.Fondo, 0);
-                float conecta = anim.Pulso("conecta" + i, 0.7f);
-                if (conecta >= 0) Tema.Forma(g, Tema.Para(fila, 9), Color.FromArgb((int)(200 * (1 - conecta)), Tema.Marca), 0);
-                Tema.Titulo(g, "J" + (i + 1), 18, e == null ? Tema.Tenue : Color.White, new RectangleF(x + 12, y + 12, 40, 30), StringAlignment.Near, 2);
-                Tema.Escribir(g, e == null ? "Libre" : e.Tipo == Instrumento.Guitarra || e.Tipo == Instrumento.Bateria ? Nombre(e) : "...",
-                              13, e != null, e == null ? Tema.Tenue : Color.White, new RectangleF(x + 56, y + 5, 112, 22), StringAlignment.Near);
-                if (e == null) continue;
-                Pila(g, x + 59, y + 33, e.Bateria, false, 1);
-            }
-
-            Consola(g, new RectangleF(432, 92, 588, 652));
-        }
-
-        // registro de lo que va pasando; lo nuevo entra deslizándose desde abajo
-        void Consola(Graphics g, RectangleF r)
-        {
-            Tarjeta(g, r, "Consola");
-            if (enlazando) // radar mientras busca
-            {
-                anim.Mantener();
-                float cx = r.Right - 32, cy = r.Y + 25;
-                for (int k = 0; k < 2; k++)
-                {
-                    float p = (anim.Segundos * 0.9f + k * 0.5f) % 1;
-                    Tema.Aro(g, cx, cy, 4 + 14 * p, Color.FromArgb((int)(255 * (1 - p)), Tema.Cian), 2);
-                }
-                Tema.Circulo(g, cx, cy, 3, Tema.Cian);
-            }
-            RectangleF caja = new RectangleF(r.X + 18, r.Y + 50, r.Width - 36, r.Height - 68);
-            Tema.Forma(g, Tema.Cortada(caja, 10), Tema.Fondo, 0);
-
-            GraphicsState antes = g.Save();
-            g.SetClip(RectangleF.Inflate(caja, -4, -4), CombineMode.Intersect);
-            float nuevo = anim.Pulso("mensaje", 0.35f);
-            float falta = nuevo >= 0 ? 1 - Animador.Suave(nuevo) : 0;
-            using (Font f = new Font("Consolas", 14, FontStyle.Regular, GraphicsUnit.Pixel))
-            {
-                float y = caja.Bottom - 10 + 24 * falta;
-                for (int i = mensajes.Count - 1; i >= 0 && y > caja.Y; i--)
-                {
-                    string m = mensajes[i];
-                    string hora = m.Length > 11 ? m.Substring(0, 8) : "";
-                    string texto = m.Length > 11 ? m.Substring(11) : m;
-                    float alto = g.MeasureString(texto, f, (int)caja.Width - 108).Height;
-                    y -= alto + 7;
-                    bool ultimo = i == mensajes.Count - 1;
-                    Color c = ultimo ? Color.White : Tema.Gris;
-                    if (texto.StartsWith("¡") || texto.Contains("detectada")) c = Tema.Bien;
-                    else if (texto.Contains("No ") || texto.Contains("rror") || texto.Contains("perdió")) c = Tema.RojoClaro;
-                    if (ultimo) c = Color.FromArgb((int)(255 * (1 - falta)), c);
-                    using (SolidBrush b = new SolidBrush(Tema.Tenue)) g.DrawString(hora, f, b, caja.X + 12, y);
-                    using (SolidBrush b = new SolidBrush(c)) g.DrawString(texto, f, b, new RectangleF(caja.X + 94, y, caja.Width - 108, alto + 2));
-                }
-            }
-            g.Restore(antes);
+            float angulo = anim.Hacia("giro" + jugador, Math.Max(-35, Math.Min(75, e.Angulo)), 10);
+            bool estrella = e.Menos || e.Inclinada;
+            if (estrella) anim.Mantener();
+            Dibujo.Guitarra(g, e, whammy[jugador], area, angulo, notas, rasgueo, !estrella ? -1 : anim.Activo ? anim.Segundos : 0.7f);
         }
 
         // ===================================================== Teclas ======
         void PaginaTeclas(Graphics g)
         {
-            Tema.Forma(g, Tema.Cortada(new RectangleF(20, 92, 1000, 652), 34), Tema.Marca, 6);
-            Tema.Titulo(g, "Teclas", 32, Color.White, new RectangleF(60, 112, 500, 46), StringAlignment.Near, 4);
-            Tema.Escribir(g, editando >= 0 ? "Presiona la tecla nueva para: " + Teclado.Acciones[editando] + "  (Esc cancela)"
-                                           : "Se usan con el jugador 1. Haz clic en una para cambiarla y usa la misma en el juego.",
-                          15, editando >= 0, Color.White, new RectangleF(62, 160, 920, 24), StringAlignment.Near);
-            for (int i = 0; i < Teclado.Acciones.Length; i++)
+            Cabecera(g, new RectangleF(232, 84, 784, 656), "Teclado", L.T("Jugador 1", "Player 1"));
+            if (editando >= 0)
+                Tema.Escribir(g, Teclado.Accion(editando) + L.T(": presiona la tecla nueva (Esc cancela)", ": press the new key (Esc cancels)"), 14, false, Tema.Cian,
+                              new RectangleF(460, 98, 536, 24), StringAlignment.Far);
+            for (int i = 0; i < Teclado.Total; i++)
             {
                 int n = i;
-                float x = 60 + (i / 7) * 488, y = 202 + (i % 7) * 66;
-                if (i < 5)
+                RectangleF ficha = new RectangleF(252 + (i % 5) * 150, 142 + (i / 5) * 174, 142, 162);
+                Tema.Redonda(g, ficha, 12, Tema.Fondo);
+                float cx = ficha.X + ficha.Width / 2, cy = ficha.Y + 52;
+                if (i < 5) Traste(g, i, cx, cy, 25);
+                else
                 {
-                    Tema.Forma(g, Tema.Para(new RectangleF(x, y + 13, 26, 23), 7), Color.White, 0);
-                    Tema.Forma(g, Tema.Para(new RectangleF(x + 3, y + 16, 20, 17), 5), Tema.Trastes[i], 0);
+                    string icono = i == 5 ? "Arriba" : i == 6 ? "Abajo" : i == 7 ? "Mas" : i == 8 ? "Estrella" : i == 9 ? "Whammy"
+                                 : i == 10 ? "Izquierda" : i == 11 ? "Derecha" : "Pedal";
+                    Iconos.Dibujar(g, icono, cx, cy, 52, i == 8 ? Tema.Cian : Tema.Gris);
                 }
-                Tema.Escribir(g, Teclado.Acciones[i], 18, true, Color.White, new RectangleF(x + (i < 5 ? 40 : 0), y, 230, 48), StringAlignment.Near);
-                RectangleF r = new RectangleF(x + 270, y + 2, 164, 46);
+                Ayuda(new RectangleF(ficha.X, ficha.Y, ficha.Width, 96), Teclado.Accion(i));
+                RectangleF r = new RectangleF(ficha.X + 14, ficha.Y + 100, ficha.Width - 28, 46);
                 bool si = editando == i;
-                float h = anim.Hacia("tecla" + i, Encima(r) ? 1 : 0, 16);
-                float late = si && anim.Activo ? (float)Math.Abs(Math.Sin(anim.Segundos * 5)) : 0;
+                float h = Sobre(r);
                 if (si) anim.Mantener();
-                Tema.Forma(g, Tema.Para(r, 11), si ? Tema.Mezcla(Color.White, Tema.Cian, late) : Tema.Mezcla(Tema.Fondo, Tema.RojoOscuro, h), 5);
-                Destello(g, r);
-                Tema.Titulo(g, si ? "..." : Teclado.Nombre(gestor.Teclas.Tecla(i)), 18, si ? Tema.Fondo : Color.White, r, StringAlignment.Center, 0);
+                float late = si && anim.Activo ? (float)Math.Abs(Math.Sin(anim.Segundos * 5)) : 0;
+                Tema.Redonda(g, r, 8, si ? Tema.Mezcla(Tema.Marca, Tema.RojoOscuro, late) : Tema.Mezcla(Tema.Control, Color.FromArgb(52, 59, 66), h));
+                Tema.Contorno(g, r, 8, si ? Tema.RojoClaro : Tema.Linea, 1);
+                Destello(g, r, 8);
+                Tema.Titulo(g, si ? "..." : Teclado.Nombre(gestor.Teclas.Tecla(i)), 17, Color.White, r, StringAlignment.Center);
+                Ayuda(r, L.T("Cambiar la tecla: ", "Change the key: ") + Teclado.Accion(i));
                 Agregar(r, delegate { editando = n; });
             }
-            RectangleF originales = new RectangleF(756, 664, 226, 48);
-            Tema.Forma(g, Tema.Para(originales, 11), Tema.Mezcla(Color.White, Tema.Gris, anim.Hacia("originales", Encima(originales) ? 1 : 0, 16)), 5);
-            Destello(g, originales);
-            Tema.Titulo(g, "Originales", 17, Tema.Fondo, originales, StringAlignment.Center, 0);
-            Agregar(originales, delegate { for (int i = 0; i < Teclado.PorDefecto.Length; i++) CambiarTecla(i, Teclado.PorDefecto[i]); editando = -1; });
-        }
-
-        void Abrir(string direccion)
-        {
-            try { Process.Start(direccion); }
-            catch (Exception ex) { Log("No pude abrir el navegador: " + ex.Message + ". Entra a " + direccion); }
+            BotonIcono(g, new RectangleF(840, 682, 156, 40), "Reiniciar", L.T("Originales", "Defaults"), L.T("Restaurar las teclas originales", "Restore the default keys"), false, false,
+                       delegate { for (int i = 0; i < Teclado.PorDefecto.Length; i++) CambiarTecla(i, Teclado.PorDefecto[i]); editando = -1; });
         }
 
         // ===================================================== Ajustes =====
-        static void Nota(Graphics g, string texto, float x, float y, float ancho)
-        {
-            Tema.Escribir(g, texto, 14, false, Tema.Tenue, new RectangleF(x, y, ancho, 22), StringAlignment.Near);
-        }
-
         void PaginaAjustes(Graphics g)
         {
             Estado e = De(elegido) ?? Vacio;
 
-            Tarjeta(g, new RectangleF(20, 92, 488, 340), "Salida al juego");
-            Segmentos(g, new RectangleF(44, 146, 440, 46), new string[] { "J1 teclado", "Todos Xbox" }, 16, config.Xbox ? 1 : 0,
-                      delegate(int n) { PonerSalida(n == 1); });
-            Nota(g, config.Xbox ? "Todos los jugadores usan un mando virtual." : "El jugador 1 usa teclado: no hay que configurar nada.", 44, 202, 450);
-            Nota(g, Descargas.HayViGEm ? "ViGEmBus ya está instalado para los mandos virtuales." : "Para mandos virtuales instala ViGEmBus (botón de abajo).", 44, 224, 450);
-            Tema.Titulo(g, "Mando virtual", 15, Color.White, new RectangleF(44, 268, 300, 24), StringAlignment.Near, 2);
-            Segmentos(g, new RectangleF(44, 302, 440, 46), new string[] { "Clone Hero", "Estándar" }, 16, config.Estandar ? 1 : 0,
-                      delegate(int n) { PonerMando(n == 1); });
-            Nota(g, config.Estandar ? "Como una guitarra de Xbox 360. Asigna los botones en el juego."
-                                    : "El acomodo que Clone Hero asigna solo.", 44, 358, 450);
+            Cabecera(g, new RectangleF(232, 84, 384, 284), "Mando", L.T("Salida", "Output"));
+            RectangleF salida = new RectangleF(255, 132, 338, 40);
+            Segmentos(g, salida, new string[] { "J1", L.T("Todos", "All") }, 15, config.Xbox ? 1 : 0, delegate(int n) { PonerSalida(n == 1); },
+                      new string[] { "Teclado", "Mando" });
+            Ayuda(salida, config.Xbox ? L.T("Todos los jugadores usan un mando virtual. Es lo que pide YARG.", "Every player uses a virtual gamepad. YARG needs this.")
+                                      : L.T("El jugador 1 usa teclado: no hay que configurar nada.", "Player 1 uses the keyboard: nothing to set up."));
+            RectangleF mando = new RectangleF(255, 188, 338, 40);
+            Segmentos(g, mando, new string[] { "Clone Hero", L.T("Estándar", "Standard") }, 14, config.Estandar ? 1 : 0, delegate(int n) { PonerMando(n == 1); });
+            Ayuda(mando, config.Estandar ? L.T("Mando virtual como guitarra de Xbox 360: asigna los botones en el juego. Úsalo para YARG.", "Virtual gamepad like an Xbox 360 guitar: bind it in the game. Use it for YARG.")
+                                         : L.T("Mando virtual con el acomodo que Clone Hero asigna solo.", "Virtual gamepad with the layout Clone Hero binds by itself."));
+            for (int i = 0; i < Gestor.Maximo; i++) // cómo sale cada jugador
+            {
+                RectangleF r = new RectangleF(255 + i * 86, 252, 80, 94);
+                bool teclas = !config.Xbox && i == 0;
+                Tema.Redonda(g, r, 10, Tema.Fondo);
+                Tema.Titulo(g, (i + 1).ToString(), 15, Tema.Tenue, new RectangleF(r.X, r.Y + 8, r.Width, 22), StringAlignment.Center);
+                Iconos.Dibujar(g, teclas ? "Teclado" : "Mando", r.X + 40, r.Y + 60, 42, teclas ? Tema.Texto : Tema.RojoClaro);
+                Ayuda(r, L.T("Jugador ", "Player ") + (i + 1) + ": " + (teclas ? L.T("teclado", "keyboard") : L.T("mando virtual", "virtual gamepad")));
+            }
 
-            Tarjeta(g, new RectangleF(532, 92, 488, 340), "Star Power");
-            Interruptor(g, 556, 146, 440, "Activar al levantar la guitarra", config.Inclinar, delegate
+            Cabecera(g, new RectangleF(632, 84, 384, 284), "Estrella", "Star Power");
+            Interruptor(g, 652, 134, 344, "Guitarra", L.T("Al levantarla", "By raising it"), config.Inclinar, delegate
             {
                 config.Inclinar = !config.Inclinar;
                 gestor.InclinarActivo = config.Inclinar;
                 config.Guardar();
             });
-            Nota(g, "Arrastra la marca: más alto pide inclinar más.", 548, 196, 380);
-            Tema.Titulo(g, config.Umbral.ToString(), 22, Color.White, new RectangleF(910, 188, 90, 32), StringAlignment.Far, 2);
+            Iconos.Dibujar(g, "Angulo", 664, 203, 24, Tema.Gris);
+            Tema.Titulo(g, config.Umbral.ToString(), 18, Tema.Texto, new RectangleF(916, 190, 80, 26), StringAlignment.Far);
+            Ayuda(new RectangleF(652, 190, 120, 28), L.T("Ángulo necesario. Inclina la guitarra para ver el nivel en vivo.", "Angle needed. Tilt the guitar to see the level live."));
             BarraAngulo(g, e.Inclinacion);
-            Nota(g, e.Conectado ? "Inclina la guitarra: las casillas muestran el ángulo actual." : "Conecta una guitarra para ver el ángulo en vivo.", 548, 290, 450);
-            Nota(g, "En el juego, la barra de Star Power debe estar a la mitad.", 548, 314, 450);
-            Nota(g, "El botón − de la guitarra también lo activa.", 548, 338, 450);
+            RectangleF tambien = new RectangleF(652, 282, 344, 64);
+            Tema.Redonda(g, tambien, 10, Tema.Fondo);
+            Tema.Titulo(g, "−", 30, Tema.Texto, new RectangleF(756, 282, 40, 62), StringAlignment.Center);
+            Tema.Titulo(g, "=", 22, Tema.Tenue, new RectangleF(804, 282, 40, 62), StringAlignment.Center);
+            Iconos.Dibujar(g, "Estrella", 872, 314, 34, Tema.Cian);
+            Ayuda(tambien, L.T("El botón − también activa Star Power. En el juego la barra debe estar a la mitad.", "The − button also triggers Star Power. In the game the meter must be half full."));
 
-            Tarjeta(g, new RectangleF(20, 448, 488, 180), "Ahorro de pila");
-            Nota(g, "Apagar el control si no se usa:", 44, 498, 420);
+            Cabecera(g, new RectangleF(232, 380, 784, 112), "Reloj", L.T("Apagar sin uso", "Idle power off"));
             int[] minutos = { 0, 5, 10, 15 };
-            Segmentos(g, new RectangleF(44, 528, 440, 44), new string[] { "Nunca", "5 min", "10 min", "15 min" }, 15,
+            Segmentos(g, new RectangleF(255, 430, 420, 36), new string[] { L.T("Nunca", "Never"), "5 min", "10 min", "15 min" }, 13,
                       Array.IndexOf(minutos, config.Apagado), delegate(int n)
             {
                 config.Apagado = minutos[n];
                 gestor.MinutosSinUso = minutos[n];
                 config.Guardar();
             });
-            Nota(g, config.Apagado > 0 ? "También se apaga al cerrar la app, o con + y − 2 segundos." : "Mantén + y − 2 segundos para apagarlo.", 44, 584, 450);
+            RectangleF combo = new RectangleF(720, 428, 276, 40);
+            Tema.Redonda(g, combo, 10, Tema.Fondo);
+            Tema.Titulo(g, "+  −   2 s", 18, Tema.Texto, new RectangleF(756, 428, 120, 40), StringAlignment.Center);
+            Iconos.Dibujar(g, "Siguiente", 900, 448, 22, Tema.Tenue);
+            Iconos.Dibujar(g, "Apagar", 940, 448, 26, Tema.RojoClaro);
+            Ayuda(combo, L.T("Mantén + y − durante 2 segundos para apagar el control.", "Hold + and − for 2 seconds to turn the remote off."));
 
-            Tarjeta(g, new RectangleF(532, 448, 488, 180), "Ventana");
-            Interruptor(g, 556, 506, 440, "Minimizar a la bandeja", config.Bandeja, delegate { config.Bandeja = !config.Bandeja; config.Guardar(); });
-            Nota(g, "Puedes cambiar el tamaño arrastrando las esquinas.", 556, 554, 450);
+            Cabecera(g, new RectangleF(232, 504, 784, 236), "Ajustes", "App");
+            Interruptor(g, 252, 548, 744, "Bandeja", L.T("Minimizar junto al reloj", "Minimize next to the clock"), config.Bandeja,
+                        delegate { config.Bandeja = !config.Bandeja; config.Guardar(); });
+            Interruptor(g, 252, 590, 744, "Mover", L.T("Convertir USB / Xbox", "Convert USB / Xbox"), config.Convertir, delegate
+            {
+                config.Convertir = !config.Convertir;
+                gestor.Convertir = config.Convertir;
+                config.Guardar();
+            });
+            Ayuda(new RectangleF(252, 590, 300, 26), config.Convertir ? L.T("Pasa los instrumentos USB y Xbox a teclado o mando virtual. Quita el original en el juego para no duplicar.", "Sends USB and Xbox instruments as keyboard or virtual gamepad. Remove the original in the game to avoid doubles.")
+                                                                      : L.T("Apagado (recomendado): Clone Hero y YARG ya los leen solos.", "Off (recommended): Clone Hero and YARG already read them."));
+            Interruptor(g, 252, 632, 674, "Campana", L.T("Avisar versiones nuevas", "New version alerts"), config.Actualizar, delegate
+            {
+                config.Actualizar = !config.Actualizar;
+                config.Guardar();
+                if (config.Actualizar) Actualizaciones.Buscar(Log, false);
+            });
+            BotonIcono(g, new RectangleF(940, 627, 56, 36), "Buscar", null, L.T("Buscar ahora. Solo consulta GitHub; no manda datos tuyos.", "Check now. It only asks GitHub; none of your data is sent."),
+                       false, Actualizaciones.Buscando, delegate { Actualizaciones.Buscar(Log, true); });
+            if (Actualizaciones.Aviso != null)
+                Tema.Escribir(g, Actualizaciones.Aviso, 13, false, Tema.Cian, new RectangleF(280, 668, 716, 20), StringAlignment.Near);
+            Iconos.Dibujar(g, "Idioma", 263, 714, 21, Tema.Gris);
+            Segmentos(g, new RectangleF(756, 698, 237, 32), new string[] { "Español", "English" }, 13, L.Ingles ? 1 : 0,
+                      delegate(int n) { PonerIdioma(n == 1); });
+        }
 
-            Tarjeta(g, new RectangleF(20, 644, 1000, 100), "Descargas");
-            bool vigem = Descargas.HayViGEm;
-            Tema.Forma(g, Tema.Para(new RectangleF(44, 694, 18, 16), 5), vigem ? Tema.Bien : Color.Orange, 0);
-            Tema.Escribir(g, vigem ? "ViGEmBus instalado." : "Falta ViGEmBus (solo para mandos virtuales).", 14, false, Tema.Gris,
-                          new RectangleF(70, 690, 370, 24), StringAlignment.Near);
-            Nota(g, "WiiGuitar LAGG 1.2 · MIT", 44, 716, 300);
-            Boton(g, new RectangleF(446, 680, 196, 44), "ViGEmBus", 15, !vigem, false, delegate { Abrir(Descargas.ViGEm); });
-            Boton(g, new RectangleF(654, 680, 168, 44), "Clone Hero", 15, false, false, delegate { Abrir(Descargas.CloneHero); });
-            Boton(g, new RectangleF(834, 680, 164, 44), "GitHub", 15, false, false, delegate { Abrir(Descargas.Proyecto); });
+        // ===================================================== Drivers =====
+        void PaginaDrivers(Graphics g)
+        {
+            Driver(g, 84, "ViGEmBus", L.T("Mandos virtuales: jugadores 2 a 4, «Todos Xbox» y YARG. Viene incluido; Windows pedirá permiso.", "Virtual gamepads: players 2 to 4, “All Xbox” and YARG. Included; Windows will ask for permission."),
+                   false, HayViGEm, true, avisoViGEm, delegate { InstalarDriver(Drivers.ViGEm); });
+            Driver(g, 206, "RB4InstrumentMapper", L.T("Solo para instrumentos de Xbox One. Viene incluido; Windows pedirá permiso.", "Only for Xbox One instruments. Included; Windows will ask for permission."),
+                   true, Drivers.HayMapeador, false, avisoMapeador, delegate { InstalarDriver(Drivers.Mapeador); });
+
+            Cabecera(g, new RectangleF(232, 328, 784, 138), "Palomita", L.T("Ya en Windows", "Built into Windows"));
+            Incluido(g, 252, "Bluetooth", "Bluetooth", L.T("La app enlaza los controles de Wii sin pedir PIN.", "The app pairs Wii Remotes without asking for a PIN."));
+            Incluido(g, 504, "Usb", "USB", L.T("Instrumentos USB de PlayStation y Wii: usan el controlador normal.", "PlayStation and Wii USB instruments: they use the standard driver."));
+            Incluido(g, 756, "MandoXbox", "Xbox 360", L.T("Instrumentos de Xbox 360 y .NET Framework: no hay que instalar nada.", "Xbox 360 instruments and .NET Framework: nothing to install."));
+
+            Cabecera(g, new RectangleF(232, 482, 784, 126), "Mando", L.T("Juegos", "Games"));
+            BotonIcono(g, new RectangleF(252, 534, 366, 52), "Descargar", "Clone Hero", L.T("Página oficial de Clone Hero (no viene incluido)", "Official Clone Hero page (not included)"),
+                       false, false, delegate { Abrir(Descargas.CloneHero); });
+            BotonIcono(g, new RectangleF(630, 534, 366, 52), "Descargar", "YARG", L.T("Página oficial de YARG (no viene incluido)", "Official YARG page (not included)"),
+                       false, false, delegate { Abrir(Descargas.Yarg); });
+
+            Tarjeta(g, new RectangleF(232, 624, 784, 116), null);
+            Tema.Titulo(g, "Universal Plastic Guitar " + Programa.Version, 17, Tema.Texto, new RectangleF(252, 654, 420, 28), StringAlignment.Near);
+            Tema.Escribir(g, L.T("Código abierto · MIT", "Open source · MIT"), 13, false, Tema.Tenue, new RectangleF(253, 684, 420, 22), StringAlignment.Near);
+            Ayuda(new RectangleF(252, 654, 300, 52), L.T("Incluye los instaladores de ViGEmBus (BSD) y RB4InstrumentMapper (MIT).", "Includes the ViGEmBus (BSD) and RB4InstrumentMapper (MIT) installers."));
+            BotonIcono(g, new RectangleF(836, 658, 160, 48), "Github", "GitHub", null, false, false, delegate { Abrir(Descargas.Proyecto); });
+        }
+
+        void InstalarDriver(Drivers.Paquete p)
+        {
+            Drivers.Instalar(p, delegate(string s)
+            {
+                Log(s);
+                if (p == Drivers.ViGEm) avisoViGEm = s; else avisoMapeador = s;
+            });
+        }
+
+        void Driver(Graphics g, float y, string nombre, string para, bool xboxOne, bool instalado, bool necesario, string aviso, Action instalar)
+        {
+            Cabecera(g, new RectangleF(232, y, 784, 108), "Driver", nombre);
+            float x = 280 + AnchoTitulo(g, nombre) + 18;
+            if (instalado) Palomita(g, x + 13, y + 26, 13, Tema.Bien);
+            else Iconos.Dibujar(g, "Alerta", x + 13, y + 26, 24, necesario ? Tema.Aviso : Tema.Tenue);
+            Ayuda(new RectangleF(x, y + 13, 26, 26), instalado ? L.T("Instalado", "Installed") : L.T("Sin instalar", "Not installed"));
+
+            // para qué sirve, en dibujo
+            if (xboxOne) Logos.Dibujar(g, Guia.XboxOne, new RectangleF(252, y + 50, 108, 44), 0);
+            else
+            {
+                Iconos.Dibujar(g, "Mando", 274, y + 72, 40, Tema.Gris);
+                Tema.Titulo(g, "2–4", 18, Tema.Gris, new RectangleF(298, y + 57, 60, 30), StringAlignment.Near);
+            }
+            Ayuda(new RectangleF(252, y + 50, 112, 44), para);
+            if (aviso != null)
+                Tema.Parrafo(g, aviso, 13, Tema.Cian, new RectangleF(382, y + 50, 440, 44));
+            BotonIcono(g, new RectangleF(846, y + 40, 150, 46), instalado ? "Reiniciar" : "Descargar", null,
+                       instalado ? L.T("Reinstalar", "Reinstall") : L.T("Instalar", "Install"), !instalado && necesario, false, instalar);
+        }
+
+        static float AnchoTitulo(Graphics g, string s)
+        {
+            using (Font f = new Font("Segoe UI Semibold", 16, FontStyle.Regular, GraphicsUnit.Pixel)) return g.MeasureString(s, f).Width;
+        }
+
+        static void Palomita(Graphics g, float x, float y, float radio, Color c)
+        {
+            Tema.Circulo(g, x, y, radio, Color.FromArgb(46, c));
+            using (Pen p = new Pen(c, Math.Max(1.8f, radio * 0.22f)))
+            {
+                p.StartCap = p.EndCap = LineCap.Round;
+                p.LineJoin = LineJoin.Round;
+                g.DrawLines(p, new PointF[] { new PointF(x - radio * 0.5f, y), new PointF(x - radio * 0.14f, y + radio * 0.38f), new PointF(x + radio * 0.52f, y - radio * 0.36f) });
+            }
+        }
+
+        // algo que Windows ya trae
+        void Incluido(Graphics g, float x, string icono, string nombre, string ayuda)
+        {
+            RectangleF r = new RectangleF(x, 380, 240, 68);
+            Tema.Redonda(g, r, 10, Tema.Fondo);
+            Iconos.Dibujar(g, icono, x + 36, 414, 34, Tema.Texto);
+            Tema.Titulo(g, nombre, 15, Tema.Gris, new RectangleF(x + 68, 400, 128, 28), StringAlignment.Near);
+            Palomita(g, x + 212, 414, 13, Tema.Bien);
+            Ayuda(r, ayuda);
         }
     }
 }

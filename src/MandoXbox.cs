@@ -4,7 +4,7 @@ using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
 
-namespace WiiGuitarLAGG
+namespace UniversalPlasticGuitar
 {
     // Mando Xbox 360 virtual, uno por jugador. Requiere el controlador ViGEmBus.
     // El modo teclado no usa nada de esta clase.
@@ -50,7 +50,15 @@ namespace WiiGuitarLAGG
             bool a, b, x, y, lb, rb, lt = false, rt = false;
             short palancaIzquierda = 0, palancaDerecha = 0;
 
-            if (estandar)
+            short palancaIzquierdaY = 0;
+            if (e.Tipo == Instrumento.GuitarraLive) // como la guitarra Live de Xbox 360: se asigna en el juego
+            {
+                a = e.Verde; b = e.Rojo; y = e.Amarillo; x = e.Azul; lb = e.Naranja; rb = e.Pedal;
+                palancaIzquierdaY = (short)(e.Arriba ? 32767 : e.Abajo ? -32768 : 0);
+                pad.SetAxisValue(Xbox360Axis.RightThumbY, (short)(e.Whammy * 32767 / 100));
+                palancaDerecha = (short)(e.Inclinada ? 32767 : 0);
+            }
+            else if (estandar)
             {
                 a = e.Verde; b = e.Rojo; y = e.Amarillo; x = e.Azul;
                 // guitarra: naranja = LB. Batería: pedal = LB y platillo naranja = RB
@@ -60,8 +68,10 @@ namespace WiiGuitarLAGG
             }
             else
             {
-                lt = e.Verde; lb = e.Rojo; rb = e.Amarillo; rt = e.Azul; a = e.Naranja;
-                x = e.Pedal; b = false; y = false;
+                lt = e.Verde; lb = e.Rojo; rb = e.Amarillo; rt = e.Azul; b = false; y = false;
+                // en batería, la fila "Orange" del juego es el pedal; el platillo naranja se asigna aparte
+                a = bateria ? e.Pedal : e.Naranja;
+                x = bateria ? e.Naranja : e.Pedal;
                 palancaIzquierda = (short)(e.Whammy * 32767 / 100);
             }
 
@@ -73,16 +83,18 @@ namespace WiiGuitarLAGG
             pad.SetButtonState(Xbox360Button.RightShoulder, rb);
             pad.SetSliderValue(Xbox360Slider.LeftTrigger, (byte)(lt ? 255 : 0));
             pad.SetSliderValue(Xbox360Slider.RightTrigger, (byte)(rt ? 255 : 0));
-            // el joystick no mueve arriba/abajo: un joystick flojo provocaría rasgueos fantasma
-            pad.SetButtonState(Xbox360Button.Up, e.Arriba);
-            pad.SetButtonState(Xbox360Button.Down, e.Abajo);
-            pad.SetButtonState(Xbox360Button.Left, e.StickX < 10);
-            pad.SetButtonState(Xbox360Button.Right, e.StickX > 54);
+            // en la guitarra el joystick no mueve arriba/abajo: uno flojo provocaría rasgueos fantasma
+            pad.SetButtonState(Xbox360Button.Up, e.Sube);
+            pad.SetButtonState(Xbox360Button.Down, e.Baja);
+            pad.SetButtonState(Xbox360Button.Left, e.Izquierda);
+            pad.SetButtonState(Xbox360Button.Right, e.Derecha);
             pad.SetButtonState(Xbox360Button.Start, e.Mas);
             pad.SetButtonState(Xbox360Button.Back, e.Menos || e.Inclinada);
             pad.SetAxisValue(Xbox360Axis.LeftThumbX, palancaIzquierda);
             pad.SetAxisValue(Xbox360Axis.RightThumbX, palancaDerecha);
-            pad.SetAxisValue(Xbox360Axis.RightThumbY, (short)(e.Inclinada ? 32767 : 0)); // inclinación
+            pad.SetAxisValue(Xbox360Axis.LeftThumbY, palancaIzquierdaY);
+            if (e.Tipo != Instrumento.GuitarraLive)
+                pad.SetAxisValue(Xbox360Axis.RightThumbY, (short)(e.Inclinada ? 32767 : 0)); // inclinación
             pad.SubmitReport();
         }
 

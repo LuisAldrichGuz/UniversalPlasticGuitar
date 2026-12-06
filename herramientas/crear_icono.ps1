@@ -1,4 +1,4 @@
-# Dibuja el icono de WiiGuitar LAGG y lo guarda como assets\icono.ico (varios tamanos)
+# Dibuja el icono de Universal Plastic Guitar y lo guarda como assets\icono.ico (varios tamanos)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $raiz = Split-Path $PSScriptRoot -Parent

@@ -6,3 +6,4 @@ dist/
 *.zip
 registro.txt
 config.ini
+drivers/

@@ -3,17 +3,33 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace WiiGuitarLAGG
+namespace UniversalPlasticGuitar
 {
     // Convierte la guitarra en pulsaciones de teclado.
     // Cada tecla se guarda como código de posición física (scan code) + 0x100 si es "extendida".
     class Teclado
     {
-        public static readonly string[] Acciones =
+        public const int Total = 13;
+
+        public static string Accion(int i)
         {
-            "Verde", "Rojo", "Amarillo", "Azul", "Naranja", "Rasgueo arriba", "Rasgueo abajo",
-            "Start (+)", "Star Power (−)", "Whammy", "Joystick izquierda", "Joystick derecha", "Pedal de batería"
-        };
+            switch (i)
+            {
+                case 0: return L.T("Verde", "Green");
+                case 1: return L.T("Rojo", "Red");
+                case 2: return L.T("Amarillo", "Yellow");
+                case 3: return L.T("Azul", "Blue");
+                case 4: return L.T("Naranja", "Orange");
+                case 5: return L.T("Rasgueo arriba", "Strum up");
+                case 6: return L.T("Rasgueo abajo", "Strum down");
+                case 7: return "Start (+)";
+                case 8: return "Star Power (−)";
+                case 9: return "Whammy";
+                case 10: return L.T("Joystick izquierda", "Stick left");
+                case 11: return L.T("Joystick derecha", "Stick right");
+                default: return L.T("Pedal de batería", "Drum kick pedal");
+            }
+        }
 
         // A S J K L, flechas arriba/abajo, Enter, H, ;, flechas izquierda/derecha, Espacio (las de Clone Hero)
         public static readonly int[] PorDefecto = { 0x1E, 0x1F, 0x24, 0x25, 0x26, 0x148, 0x150, 0x1C, 0x23, 0x27, 0x14B, 0x14D, 0x39 };
@@ -66,7 +82,7 @@ namespace WiiGuitarLAGG
                 case 0x14B: return "←";
                 case 0x14D: return "→";
                 case 0x1C: return "Enter";
-                case 0x39: return "Espacio";
+                case 0x39: return L.T("Espacio", "Space");
                 case PosicionPuntoYComa: return ";";
             }
             StringBuilder sb = new StringBuilder(32);
@@ -98,8 +114,9 @@ namespace WiiGuitarLAGG
                 bool activo = JuegoAlFrente();
                 bool[] quiero =
                 {
-                    e.Verde, e.Rojo, e.Amarillo, e.Azul, e.Naranja, e.Arriba, e.Abajo, e.Mas,
-                    e.Menos || e.Inclinada, e.Whammy > 30, e.StickX < 14, e.StickX > 50, e.Pedal
+                    e.Verde, e.Rojo, e.Amarillo, e.Azul, e.Naranja, e.Sube, e.Baja, e.Mas,
+                    e.Menos || e.Inclinada, e.Whammy > 30,
+                    e.StickX < (e.Tipo == Instrumento.Bateria ? 16 : 14), e.StickX > (e.Tipo == Instrumento.Bateria ? 48 : 50), e.Pedal
                 };
                 for (int i = 0; i < quiero.Length; i++) Poner(i, activo && quiero[i]);
             }
