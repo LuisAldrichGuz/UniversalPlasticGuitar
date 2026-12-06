@@ -9,7 +9,7 @@ namespace UniversalPlasticGuitar
     // Pregunta a GitHub cuál es la última versión publicada. No envía nada del usuario.
     static class Actualizaciones
     {
-        const string Consulta = "https://api.github.com/repos/LuisAldrichGuz/WiiGuitarLAGG/releases/latest";
+        const string Consulta = "https://api.github.com/repos/LuisAldrichGuz/UniversalPlasticGuitar/releases/latest";
 
         public static volatile string Nueva;  // versión más reciente que esta, o null
         public static volatile string Aviso;  // resultado de "Buscar ahora"

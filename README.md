@@ -4,7 +4,7 @@
 
 <p align="center">Guitarras y baterías de plástico de Wii, PlayStation y Xbox en la PC, para Clone Hero y YARG, hasta 4 jugadores.<br>Los drivers vienen incluidos en la descarga. En español e inglés.</p>
 
-<p align="center"><a href="https://github.com/LuisAldrichGuz/WiiGuitarLAGG/releases/latest"><b>⬇ Descargar para Windows</b></a> · <a href="docs/demo.mp4">Video (35 s)</a> · <a href="docs/demo-en.mp4">Video in English</a></p>
+<p align="center"><a href="https://github.com/LuisAldrichGuz/UniversalPlasticGuitar/releases/latest"><b>⬇ Descargar para Windows</b></a> · <a href="docs/demo.mp4">Video (35 s)</a> · <a href="docs/demo-en.mp4">Video in English</a></p>
 
 <p align="center"><img src="docs/tocando.gif" width="720" alt="La guitarra en vivo: notas, rasgueo, whammy y Star Power"></p>
 
@@ -12,7 +12,7 @@
 
 ## Instalación
 
-1. Descarga `UniversalPlasticGuitar-2.0-Instalar.exe` de [Releases](https://github.com/LuisAldrichGuz/WiiGuitarLAGG/releases/latest).
+1. Descarga `UniversalPlasticGuitar-2.0-Instalar.exe` de [Releases](https://github.com/LuisAldrichGuz/UniversalPlasticGuitar/releases/latest).
 2. Ábrelo y pulsa **Instalar**. No pide permisos de administrador y trae los instaladores de los drivers.
 3. Si abajo a la izquierda aparece el botón rojo **⚠ Driver**, púlsalo y acepta el permiso de Windows.
 
@@ -93,7 +93,7 @@ Cada consola tiene sus pasos animados:
 | Instrumentos de **Xbox One**, incluida la Guitar Hero Live | Receptor de Xbox | Los lee RB4InstrumentMapper (incluido) | Sin probar |
 | Guitar Hero Live de iPhone | Bluetooth | Usa [GHLtarUtility](https://github.com/ghlre/GHLtarUtility) (no incluido) | No lo lee la app |
 
-«Sin probar» significa programado según la documentación de la comunidad ([PlasticBand](https://github.com/TheNathannator/PlasticBand)) y comprobado con datos de ejemplo, pero no con el aparato. Si tienes uno, cuéntanos en un [issue](https://github.com/LuisAldrichGuz/WiiGuitarLAGG/issues).
+«Sin probar» significa programado según la documentación de la comunidad ([PlasticBand](https://github.com/TheNathannator/PlasticBand)) y comprobado con datos de ejemplo, pero no con el aparato. Si tienes uno, cuéntanos en un [issue](https://github.com/LuisAldrichGuz/UniversalPlasticGuitar/issues).
 
 **Instrumentos USB y Xbox 360:** por defecto la app solo los muestra (y mantiene vivas las Live), porque el juego ya los lee. Si tu juego no los reconoce, activa **Ajustes → Convertir USB / Xbox** y quita el original en el juego para no duplicar pulsaciones.
 

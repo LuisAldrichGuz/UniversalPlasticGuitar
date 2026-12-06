@@ -255,7 +255,7 @@ namespace UniversalPlasticGuitar
                 Tema.Escribir(g, L.T("Tus guitarras y baterías de plástico en la PC", "Your plastic guitars and drums on PC"), 26, false, Tema.Gris,
                               new RectangleF(0, 452, bmp.Width, 40), StringAlignment.Center);
                 Tema.Titulo(g, L.T("Gratis y de código abierto", "Free and open source"), 24, Tema.RojoClaro, new RectangleF(0, 560, bmp.Width, 36), StringAlignment.Center);
-                Tema.Escribir(g, "github.com/LuisAldrichGuz/WiiGuitarLAGG", 24, false, Color.White, new RectangleF(0, 610, bmp.Width, 36), StringAlignment.Center);
+                Tema.Escribir(g, "github.com/LuisAldrichGuz/UniversalPlasticGuitar", 24, false, Color.White, new RectangleF(0, 610, bmp.Width, 36), StringAlignment.Center);
             }
             return bmp;
         }
